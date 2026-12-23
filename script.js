@@ -891,7 +891,7 @@ function applySettings() {
     const className = state.settings.class_name || "11Z";
     const estYear = state.settings.est_year || "2024";
 
-    document.title = `${t("Sinif Xatirələri", "Class Memories")} | ${className}`;
+    document.title = `${className} Class — ${t("Sinif Xatirələri", "Class Memories")}`;
     setText("hero-est-year", `EST. ${estYear}`);
     setText("hero-class-subtitle", `${className} CLASS MEMORIES`);
 
