@@ -1,0 +1,1939 @@
+
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0c4934">
+
+    <title>Sinif Xatirələri | 11Z</title>
+
+    <meta name="description" content="Bir sinif, min xatirə. 11Z sinfinin rəqəmsal xatirə albomu.">
+    <meta name="keywords" content="11Z, sinif xatirələri, məktəb, sinif albomu">
+    <meta property="og:title" content="Sinif Xatirələri | 11Z">
+    <meta property="og:description" content="Bir sinif, min xatirə.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="assets/images/class-background.jpg">
+
+    <link rel="icon" href="assets/icons/favicon.png">
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+<!-- =========================================
+     LOADING SCREEN
+========================================= -->
+
+<div id="loading-screen" class="loading-screen">
+    <div class="loading-content">
+        <div class="loading-crown">♛</div>
+        <h1>Sinif Xatirələri</h1>
+        <div class="loading-line"></div>
+        <p>Xatirələr yüklənir...</p>
+    </div>
+</div>
+
+
+<!-- =========================================
+     TOAST NOTIFICATIONS
+========================================= -->
+
+<div id="toast-container" class="toast-container"></div>
+
+
+<!-- =========================================
+     AUTHENTICATION PAGE
+========================================= -->
+
+<section id="auth-page" class="auth-page">
+
+    <div class="auth-background"></div>
+
+    <div class="auth-card">
+
+        <div class="auth-heading">
+            <div class="auth-crown">♛</div>
+
+            <h1>Sinif Xatirələri</h1>
+
+            <p>Xoş gəldiniz. Siz kimsiniz?</p>
+        </div>
+
+        <div class="auth-options">
+
+            <!-- CLASS MEMBER LOGIN -->
+
+            <div class="auth-box member-login-box">
+
+                <div class="auth-icon">✦</div>
+
+                <h2>Sinif üzvüyəm</h2>
+
+                <p class="auth-description">
+                    Şəxsi hesabınızla daxil olun.
+                </p>
+
+                <form id="login-form">
+
+                    <div class="form-group">
+                        <label for="login-username">İstifadəçi adı</label>
+
+                        <input
+                            type="text"
+                            id="login-username"
+                            name="username"
+                            placeholder="İstifadəçi adınız"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="login-password">Şifrə</label>
+
+                        <input
+                            type="password"
+                            id="login-password"
+                            name="password"
+                            placeholder="Şifrəniz"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" class="btn btn-gold btn-full">
+                        Daxil ol <span>→</span>
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <!-- GUEST LOGIN -->
+
+            <div class="auth-box guest-login-box">
+
+                <div class="auth-icon">◎</div>
+
+                <h2>Qonağam</h2>
+
+                <p class="auth-description">
+                    Açıq səhifələrə baxa bilərsiniz.
+                    Şərh və paylaşım hüququ yoxdur.
+                </p>
+
+                <div class="guest-information">
+                    <span>✓</span>
+                    Public profillərə baxış
+                    <br>
+
+                    <span>✓</span>
+                    Açıq şəkil və videolar
+                    <br>
+
+                    <span>✓</span>
+                    İctimai mövzular
+                </div>
+
+                <button
+                    type="button"
+                    id="guest-login-btn"
+                    class="btn btn-outline btn-full"
+                >
+                    Qonaq kimi keç <span>→</span>
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="auth-footer">
+            <span>11Z</span>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =========================================
+     MAIN APPLICATION
+========================================= -->
+
+<div id="app" class="app hidden">
+
+
+    <!-- NAVIGATION -->
+
+    <header class="main-header">
+
+        <div class="header-container">
+
+            <a href="#" class="brand" data-page-link="home">
+                <span class="brand-crown">♛</span>
+                <span>11Z</span>
+            </a>
+
+
+            <button
+                class="mobile-menu-toggle"
+                id="mobile-menu-toggle"
+                aria-label="Menyunu aç"
+            >
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+
+            <nav class="main-nav" id="main-nav">
+
+                <a href="#" class="nav-link active" data-page-link="home">
+                    Ana səhifə
+                </a>
+
+                <a href="#" class="nav-link" data-page-link="members">
+                    Şagirdlər
+                </a>
+
+                <a href="#" class="nav-link" data-page-link="memories">
+                    Xatirələr
+                </a>
+
+                <a href="#" class="nav-link" data-page-link="gallery">
+                    Qalereya
+                </a>
+
+                <a href="#" class="nav-link" data-page-link="letters">
+                    Məktublar
+                </a>
+
+                <a href="#" class="nav-link" data-page-link="new-year">
+                    Yeni il
+                </a>
+
+                <a href="#" class="nav-link" data-page-link="graduation">
+                    Məzuniyyət
+                </a>
+
+                <div class="nav-dropdown" id="nav-themes-dropdown">
+
+                    <button type="button" class="nav-link dropdown-trigger" id="themes-dropdown-trigger" aria-expanded="false">
+                        ★ Temalar <span>⌄</span>
+                    </button>
+
+                    <div class="dropdown-menu" id="theme-dropdown">
+                        <div class="dropdown-loading">
+                            Temalar yüklənir...
+                        </div>
+                    </div>
+
+                </div>
+
+                <a href="#" class="nav-link admin-nav-link" data-page-link="admin" style="display: none;">
+                    Admin
+                </a>
+
+            </nav>
+
+
+            <div class="header-actions">
+
+                <button id="language-toggle" class="language-toggle">
+                    AZ <span>|</span> EN
+                </button>
+
+                <button
+                    id="profile-menu-btn"
+                    class="profile-menu-btn"
+                    data-page-link="profile"
+                    aria-label="Profilim"
+                >
+                    <span id="header-avatar">U</span>
+                </button>
+
+                <button
+                    id="logout-btn"
+                    class="logout-btn"
+                    title="Hesabdan çıx"
+                >
+                    ↪
+                </button>
+
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <!-- =====================================
+         PAGE CONTENT
+    ====================================== -->
+
+    <main class="main-content">
+
+
+        <!-- =================================
+             HOME PAGE
+        ================================== -->
+
+        <section id="page-home" class="page active">
+
+            <div class="home-hero">
+
+                <div class="hero-overlay"></div>
+
+                <div class="hero-content">
+
+                    <span class="hero-label">
+                        11Z · OUR STORY
+                    </span>
+
+                    <h1>
+                        Bir sinif,<br>
+                        <span>min xatirə.</span>
+                    </h1>
+
+                    <p>
+                        Birlikdə keçirdiyimiz günlər,
+                        heç vaxt unudulmayacaq anlar.
+                    </p>
+
+                    <a href="#members" class="btn btn-gold" data-page-link="members">
+                        Sinfimizi kəşf et →
+                    </a>
+
+                </div>
+
+                <div class="hero-bottom">
+                    <span id="hero-est-year">EST. 2024</span>
+                    <span id="hero-class-subtitle">11Z CLASS MEMORIES</span>
+                </div>
+
+            </div>
+
+
+            <!-- RANDOM MEMORY -->
+
+            <section class="home-section random-memory-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-eyebrow">A MEMORY FROM THE PAST</span>
+                        <h2>Təsadüfi xatirə</h2>
+                    </div>
+
+                    <button
+                        class="text-button"
+                        id="another-memory-btn"
+                    >
+                        Başqa xatirə ↗
+                    </button>
+                </div>
+
+                <div id="random-memory-container" class="random-memory-card">
+
+                    <div class="empty-state">
+                        <span>✧</span>
+                        <p>Hələ xatirə yoxdur.</p>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- CLASS INFORMATION -->
+
+            <section class="home-section class-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-eyebrow">THE PEOPLE BEHIND OUR STORY</span>
+                        <h2>Birlikdə yazdığımız hekayə</h2>
+                    </div>
+                </div>
+
+
+                <!-- CLASS TEACHER -->
+
+                <div class="special-member teacher-card">
+
+                    <div class="special-member-image">
+                        <img
+                            id="teacher-photo"
+                            src="assets/images/default-avatar.png"
+                            alt="Sinif rəhbəri"
+                        >
+                    </div>
+
+                    <div class="special-member-info">
+
+                        <span class="member-role">
+                            SİNİF RƏHBƏRİ
+                        </span>
+
+                        <h3 id="teacher-name">Ad Soyad</h3>
+
+                        <p id="teacher-subject">
+                            Fənn və müəllim haqqında qeyd
+                        </p>
+
+                        <p id="teacher-description" class="member-note"></p>
+
+                    </div>
+
+                    <div class="special-member-decoration">01</div>
+
+                </div>
+
+
+                <!-- CLASS REPRESENTATIVE -->
+
+                <div class="special-member representative-card">
+
+                    <div class="special-member-image">
+                        <img
+                            id="representative-photo"
+                            src="assets/images/default-avatar.png"
+                            alt="Sinif nümayəndəsi"
+                        >
+                    </div>
+
+                    <div class="special-member-info">
+
+                        <span class="member-role">
+                            SİNİF NÜMAYƏNDƏSİ
+                        </span>
+
+                        <h3 id="representative-name">Ad Soyad</h3>
+
+                        <p id="representative-nickname"></p>
+
+                        <p id="representative-description" class="member-note"></p>
+
+                    </div>
+
+                    <div class="special-member-decoration">02</div>
+
+                </div>
+
+
+                <!-- STUDENT DIRECTORY -->
+
+                <div class="section-heading students-heading">
+
+                    <div>
+                        <span class="section-eyebrow">OUR CLASS</span>
+                        <h2>Sinif üzvləri</h2>
+                    </div>
+
+                    <span id="student-total" class="count-label">
+                        0 şagird
+                    </span>
+
+                </div>
+
+
+                <div class="student-search-wrapper">
+
+                    <span>⌕</span>
+
+                    <input
+                        type="search"
+                        id="student-search"
+                        placeholder="Ad, soyad və ya ləqəb axtar..."
+                    >
+
+                </div>
+
+
+                <div id="students-list" class="students-list">
+
+                    <div class="empty-state">
+                        <span>✧</span>
+                        <p>Şagirdlər yüklənir...</p>
+                    </div>
+
+                </div>
+
+
+                <!-- ADMIN CARD -->
+
+                <div class="special-member admin-member-card">
+
+                    <div class="special-member-image">
+                        <img
+                            id="admin-photo"
+                            src="assets/images/default-avatar.png"
+                            alt="Admin"
+                        >
+                    </div>
+
+                    <div class="special-member-info">
+
+                        <span class="member-role">
+                            WEBSITE ADMINISTRATOR
+                        </span>
+
+                        <h3 id="admin-name">Admin adı</h3>
+
+                        <p id="admin-description" class="member-note">
+                            Saytın idarəçisi.
+                        </p>
+
+                    </div>
+
+                    <div class="admin-star">♛</div>
+
+                </div>
+
+            </section>
+
+
+            <!-- CLASS STATISTICS -->
+
+            <section class="home-section statistics-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-eyebrow">OUR NUMBERS</span>
+                        <h2>Birlikdə yaratdıqlarımız</h2>
+                    </div>
+                </div>
+
+                <div class="statistics-grid">
+
+                    <div class="stat-card">
+                        <span class="stat-icon">♙</span>
+                        <strong id="stat-students">0</strong>
+                        <span>Şagird</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">▧</span>
+                        <strong id="stat-photos">0</strong>
+                        <span>Şəkil</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">▷</span>
+                        <strong id="stat-videos">0</strong>
+                        <span>Video</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">✧</span>
+                        <strong id="stat-memories">0</strong>
+                        <span>Xatirə</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">♡</span>
+                        <strong id="stat-comments">0</strong>
+                        <span>Şərh</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <span class="stat-icon">✉</span>
+                        <strong id="stat-letters">0</strong>
+                        <span>Məktub</span>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- JOURNEY TIMELINE -->
+
+            <section class="home-section journey-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-eyebrow">OUR HISTORY</span>
+                        <h2>Birlikdə keçən illər</h2>
+                    </div>
+
+                    <button
+                        class="text-button"
+                        data-page-link="memories"
+                    >
+                        Hamısına bax →
+                    </button>
+                </div>
+
+                <div id="journey-timeline" class="journey-timeline">
+                    <div class="empty-state">
+                        <p>Hələ tarixçə əlavə edilməyib.</p>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- AWARDS -->
+
+            <section class="home-section awards-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-eyebrow">SPECIAL MOMENTS</span>
+                        <h2>Mükafatlar və uğurlar</h2>
+                    </div>
+                </div>
+
+                <div id="awards-container" class="awards-grid">
+
+                    <div class="empty-state">
+                        <p>Hələ mükafat yoxdur.</p>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </section>
+
+
+        <!-- =================================
+             MEMBERS PAGE
+        ================================== -->
+
+        <section id="page-members" class="page">
+
+            <div class="page-heading">
+                <span class="section-eyebrow">THE PEOPLE OF 11Z</span>
+                <h1>Sinif üzvləri</h1>
+                <p>Hər birimizin öz hekayəsi var.</p>
+            </div>
+
+            <div class="members-toolbar">
+
+                <input
+                    type="search"
+                    id="members-search"
+                    placeholder="Şagird axtar..."
+                >
+
+                <span id="members-count">0 nəfər</span>
+
+            </div>
+
+            <div id="members-grid" class="members-grid"></div>
+
+        </section>
+
+
+        <!-- =================================
+             MEMORIES PAGE
+        ================================== -->
+
+        <section id="page-memories" class="page">
+
+            <div class="page-heading">
+                <span class="section-eyebrow">OUR JOURNEY</span>
+                <h1>Xatirələr</h1>
+                <p>Unudulmaz anlarımızın tarixçəsi.</p>
+            </div>
+
+            <div class="memory-filters">
+
+                <button class="filter-btn active" data-memory-filter="all">
+                    Hamısı
+                </button>
+
+                <button class="filter-btn" data-memory-filter="photo">
+                    Şəkillər
+                </button>
+
+                <button class="filter-btn" data-memory-filter="video">
+                    Videolar
+                </button>
+
+            </div>
+
+            <div id="memories-feed" class="memories-feed"></div>
+
+        </section>
+
+
+        <!-- =================================
+             GALLERY PAGE
+        ================================== -->
+
+        <section id="page-gallery" class="page">
+
+            <div class="page-heading">
+                <span class="section-eyebrow">OUR PHOTO ARCHIVE</span>
+                <h1>Qalereya</h1>
+                <p>Bütün şəkillər bir yerdə.</p>
+            </div>
+
+            <div class="gallery-toolbar">
+
+                <button class="filter-btn active" data-gallery-filter="all">
+                    Hamısı
+                </button>
+
+                <button class="filter-btn" data-gallery-filter="photo">
+                    Fotolar
+                </button>
+
+                <button class="filter-btn" data-gallery-filter="video">
+                    Videolar
+                </button>
+
+            </div>
+
+            <div id="gallery-grid" class="gallery-grid"></div>
+
+        </section>
+
+
+        <!-- =================================
+             PROFILE PAGE
+        ================================== -->
+
+        <section id="page-profile" class="page">
+
+            <div class="profile-page-container">
+
+                <button type="button" class="back-button profile-back-btn hidden" id="profile-back-btn" data-page-link="members">
+                    ← Sinif üzvləri
+                </button>
+
+                <div class="profile-header">
+
+                    <div class="profile-avatar-wrapper">
+
+                        <img
+                            id="profile-avatar"
+                            src="assets/images/default-avatar.png"
+                            alt="Profil şəkli"
+                        >
+
+                    </div>
+
+                    <div class="profile-main-info">
+
+                        <span class="section-eyebrow">
+                            CLASS MEMBER
+                        </span>
+
+                        <h1 id="profile-name">Ad Soyad</h1>
+
+                        <p id="profile-nickname"></p>
+
+                        <p id="profile-bio" class="profile-bio"></p>
+
+                        <div class="profile-social-info">
+
+                            <span>
+                                <strong id="profile-post-count">0</strong>
+                                paylaşım
+                            </span>
+
+                            <span>
+                                <strong id="profile-like-count">0</strong>
+                                bəyənmə
+                            </span>
+
+                        </div>
+
+                        <div class="profile-relations">
+
+                            <p>
+                                <span>♡</span>
+                                Ən yaxın dostum:
+                                <strong id="profile-best-friend">—</strong>
+                            </p>
+
+                            <p>
+                                <span>✧</span>
+                                Sevimli müəllimim:
+                                <strong id="profile-favourite-teacher">—</strong>
+                            </p>
+
+                        </div>
+
+                        <div class="profile-actions">
+
+                            <button
+                                class="btn btn-gold"
+                                id="edit-profile-btn"
+                            >
+                                Profili redaktə et
+                            </button>
+
+                            <button
+                                class="btn btn-outline"
+                                id="profile-upload-btn"
+                            >
+                                + Şəkil paylaş
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="profile-content-heading">
+                    <h2>Paylaşımlar</h2>
+                    <span>PHOTO ARCHIVE</span>
+                </div>
+
+
+                <div id="profile-posts" class="profile-gallery"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             LETTERS PAGE
+        ================================== -->
+
+        <section id="page-letters" class="page">
+
+            <div class="page-heading">
+                <span class="section-eyebrow">A MESSAGE TO THE FUTURE</span>
+                <h1>Gələcəyə məktub</h1>
+
+                <p>
+                    Bu gün yazdıqlarımız gələcəkdə bizim üçün
+                    ən dəyərli xatirələrdən biri olacaq.
+                </p>
+            </div>
+
+
+            <div class="letters-intro">
+                <span class="letter-decoration">✉</span>
+
+                <p>
+                    Məktubu qutuya atdıqdan sonra açılış vaxtınadək
+                    onu siz də oxuya bilməyəcəksiniz.
+                </p>
+            </div>
+
+
+            <div class="letters-layout">
+
+                <form id="letter-form" class="letter-form">
+
+                    <h2>Yeni məktub yaz</h2>
+
+                    <div class="form-group">
+                        <label for="letter-recipient">Kimə?</label>
+
+                        <select id="letter-recipient" required>
+                            <option value="self">Gələcəkdəki özümə</option>
+                            <option value="class">Bütün sinfə</option>
+                        </select>
+                    </div>
+
+
+                    <div class="form-group">
+                        <label for="letter-title">Məktubun başlığı</label>
+
+                        <input
+                            type="text"
+                            id="letter-title"
+                            placeholder="Məsələn: Gələcəkdəki mənə..."
+                            maxlength="100"
+                            required
+                        >
+                    </div>
+
+
+                    <div class="form-group">
+                        <label for="letter-content">Məktub</label>
+
+                        <textarea
+                            id="letter-content"
+                            rows="8"
+                            placeholder="Ürəyindən keçənləri yaz..."
+                            maxlength="10000"
+                            required
+                        ></textarea>
+                    </div>
+
+
+                    <div class="form-group">
+                        <label for="letter-open-date">
+                            Açılacağı tarix və saat
+                        </label>
+
+                        <input
+                            type="datetime-local"
+                            id="letter-open-date"
+                            required
+                        >
+                    </div>
+
+
+                    <div class="letter-warning">
+                        ⚠ Məktub göndərildikdən sonra açılana qədər
+                        onun məzmununu oxuya bilməyəcəksiniz.
+                    </div>
+
+
+                    <button type="submit" class="btn btn-gold btn-full">
+                        Qutuya at ✉
+                    </button>
+
+                </form>
+
+
+                <div class="letter-box-visual">
+                    <div class="letter-box">
+                        <span>✉</span>
+                    </div>
+
+                    <p>OUR TIME CAPSULE</p>
+                </div>
+
+            </div>
+
+
+            <div class="letters-list-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-eyebrow">TIME CAPSULE</span>
+                        <h2>Qutudakı məktublar</h2>
+                    </div>
+                </div>
+
+                <div id="letters-list" class="letters-list"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             NEW YEAR PAGE
+        ================================== -->
+
+        <section id="page-new-year" class="page new-year-page">
+
+            <div class="new-year-hero">
+
+                <div class="snow-container" id="snow-container"></div>
+
+                <div class="christmas-decoration">
+                    <span>✦</span>
+                    <span>❄</span>
+                    <span>✧</span>
+                    <span>❄</span>
+                    <span>✦</span>
+                </div>
+
+                <div class="new-year-content">
+
+                    <span class="section-eyebrow">
+                        A NEW CHAPTER BEGINS
+                    </span>
+
+                    <h1>Welcome <span id="ny-hero-year">2027</span></h1>
+
+                    <p>
+                        Yeni bir il, yeni arzular,
+                        amma eyni dostluqlar.
+                    </p>
+
+                </div>
+
+                <div class="christmas-trees">
+                    <span>🌲</span>
+                    <span>🎄</span>
+                    <span>🌲</span>
+                    <span>🎄</span>
+                    <span>🌲</span>
+                </div>
+
+            </div>
+
+
+            <div class="countdown-section">
+
+                <span class="section-eyebrow">
+                    THE COUNTDOWN
+                </span>
+
+                <h2 id="new-year-title">
+                    2027-ci ilə qalan vaxt
+                </h2>
+
+                <div class="countdown-grid" id="new-year-countdown">
+
+                    <div class="countdown-box">
+                        <strong id="ny-days">00</strong>
+                        <span>Gün</span>
+                    </div>
+
+                    <div class="countdown-box">
+                        <strong id="ny-hours">00</strong>
+                        <span>Saat</span>
+                    </div>
+
+                    <div class="countdown-box">
+                        <strong id="ny-minutes">00</strong>
+                        <span>Dəqiqə</span>
+                    </div>
+
+                    <div class="countdown-box">
+                        <strong id="ny-seconds">00</strong>
+                        <span>Saniyə</span>
+                    </div>
+
+                </div>
+
+                <p class="countdown-date" id="new-year-date-display">
+                    1 yanvar 2027 · 00:00 · Bakı vaxtı
+                </p>
+
+                <div id="new-year-celebration" class="celebration hidden">
+
+                    <div class="celebration-stars">✦ ✧ ✦</div>
+
+                    <h2>HAPPY NEW YEAR!</h2>
+
+                    <p>Yeni iliniz mübarək, 11Z!</p>
+
+                    <div class="celebration-stars">✧ ✦ ✧</div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             GRADUATION PAGE
+        ================================== -->
+
+        <section id="page-graduation" class="page graduation-page">
+
+            <div class="graduation-hero">
+
+                <div class="graduation-overlay"></div>
+
+                <div class="graduation-content">
+
+                    <span class="section-eyebrow">
+                        THE END OF AN ERA
+                    </span>
+
+                    <h1>Our Last Chapter</h1>
+
+                    <p>
+                        Son zəngə, son dərsə və yeni başlanğıca doğru.
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <div class="countdown-section graduation-countdown-section">
+
+                <span class="section-eyebrow">
+                    UNTIL GRADUATION
+                </span>
+
+                <h2>Məzuniyyətə qalan vaxt</h2>
+
+                <div class="countdown-grid" id="graduation-countdown">
+
+                    <div class="countdown-box">
+                        <strong id="grad-days">00</strong>
+                        <span>Gün</span>
+                    </div>
+
+                    <div class="countdown-box">
+                        <strong id="grad-hours">00</strong>
+                        <span>Saat</span>
+                    </div>
+
+                    <div class="countdown-box">
+                        <strong id="grad-minutes">00</strong>
+                        <span>Dəqiqə</span>
+                    </div>
+
+                    <div class="countdown-box">
+                        <strong id="grad-seconds">00</strong>
+                        <span>Saniyə</span>
+                    </div>
+
+                </div>
+
+                <p id="graduation-date-display" class="countdown-date">
+                    Tarix admin tərəfindən təyin ediləcək.
+                </p>
+
+                <div id="graduation-celebration" class="celebration hidden">
+                    <h2>WE DID IT!</h2>
+                    <p>Birlikdə yazdığımız hekayənin yeni fəsli başlayır.</p>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             THEMES PAGE
+        ================================== -->
+
+        <section id="page-themes" class="page">
+
+            <div class="page-heading">
+                <span class="section-eyebrow">SPECIAL COLLECTIONS</span>
+                <h1>Temalar</h1>
+                <p>Hər hadisənin öz hekayəsi var.</p>
+            </div>
+
+            <div id="themes-grid" class="themes-grid"></div>
+
+        </section>
+
+
+        <!-- =================================
+             THEME DETAIL PAGE
+        ================================== -->
+
+        <section id="page-theme-detail" class="page">
+
+            <button class="back-button" data-page-link="themes">
+                ← Bütün temalar
+            </button>
+
+            <div id="theme-detail-container"></div>
+
+        </section>
+
+
+        <!-- =================================
+             ADMIN PAGE
+        ================================== -->
+
+        <section id="page-admin" class="page">
+
+            <div class="admin-page-heading">
+
+                <div>
+                    <span class="section-eyebrow">CONTROL CENTER</span>
+                    <h1>Admin paneli</h1>
+                    <p>Class Memory idarəetmə mərkəzi.</p>
+                </div>
+
+                <span class="admin-status">
+                    ● ADMINISTRATOR
+                </span>
+
+            </div>
+
+
+            <div class="admin-statistics" id="admin-statistics"></div>
+
+
+            <div class="admin-tabs" id="admin-tabs">
+
+                <button class="admin-tab active" data-admin-tab="students">
+                    Şagirdlər
+                </button>
+
+                <button class="admin-tab" data-admin-tab="teachers">
+                    Müəllimlər
+                </button>
+
+                <button class="admin-tab" data-admin-tab="themes">
+                    Temalar
+                </button>
+
+                <button class="admin-tab" data-admin-tab="memories">
+                    Tarixçə
+                </button>
+
+                <button class="admin-tab" data-admin-tab="awards">
+                    Mükafatlar
+                </button>
+
+                <button class="admin-tab" data-admin-tab="posts">
+                    Paylaşımlar
+                </button>
+
+                <button class="admin-tab" data-admin-tab="comments">
+                    Şərhlər
+                </button>
+
+                <button class="admin-tab" data-admin-tab="letters">
+                    Məktublar
+                </button>
+
+                <button class="admin-tab" data-admin-tab="settings">
+                    Sayt ayarları
+                </button>
+
+            </div>
+
+
+            <div class="admin-content">
+
+                <div id="admin-panel-students" class="admin-panel active">
+
+                    <div class="admin-panel-heading">
+                        <h2>Şagirdlərin idarəsi</h2>
+
+                        <button class="btn btn-gold" id="add-student-btn">
+                            + Şagird əlavə et
+                        </button>
+                    </div>
+
+                    <div id="admin-students-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-teachers" class="admin-panel">
+
+                    <div class="admin-panel-heading">
+                        <h2>Müəllimlər</h2>
+
+                        <button class="btn btn-gold" id="add-teacher-btn">
+                            + Müəllim əlavə et
+                        </button>
+                    </div>
+
+                    <div id="admin-teachers-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-themes" class="admin-panel">
+
+                    <div class="admin-panel-heading">
+                        <h2>Temaların idarəsi</h2>
+
+                        <button class="btn btn-gold" id="add-theme-btn">
+                            + Yeni tema
+                        </button>
+                    </div>
+
+                    <div id="admin-themes-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-memories" class="admin-panel">
+
+                    <div class="admin-panel-heading">
+                        <h2>Tarixçə (Timeline)</h2>
+
+                        <button class="btn btn-gold" id="add-memory-btn">
+                            + Hadisə əlavə et
+                        </button>
+                    </div>
+
+                    <div id="admin-memories-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-awards" class="admin-panel">
+
+                    <div class="admin-panel-heading">
+                        <h2>Mükafatlar və uğurlar</h2>
+
+                        <button class="btn btn-gold" id="add-award-btn">
+                            + Mükafat əlavə et
+                        </button>
+                    </div>
+
+                    <div id="admin-awards-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-posts" class="admin-panel">
+
+                    <h2>Bütün paylaşımlar</h2>
+
+                    <div id="admin-posts-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-comments" class="admin-panel">
+
+                    <h2>Şərhlərin idarəsi</h2>
+
+                    <div id="admin-comments-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-letters" class="admin-panel">
+
+                    <h2>Məktubların idarəsi</h2>
+
+                    <div id="admin-letters-list"></div>
+
+                </div>
+
+
+                <div id="admin-panel-settings" class="admin-panel">
+
+                    <h2>Sayt ayarları</h2>
+
+                    <form id="admin-settings-form">
+
+                        <div class="form-group">
+                            <label for="setting-class-name">
+                                Sinif adı
+                            </label>
+
+                            <input
+                                id="setting-class-name"
+                                type="text"
+                                placeholder="11Z"
+                            >
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="setting-est-year">
+                                Başlanğıc ili
+                            </label>
+
+                            <input
+                                id="setting-est-year"
+                                type="text"
+                                placeholder="2024"
+                            >
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="setting-teacher-id">
+                                Sinif rəhbəri
+                            </label>
+
+                            <select id="setting-teacher-id">
+                                <option value="">Seçilməyib</option>
+                            </select>
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="setting-representative-id">
+                                Sinif nümayəndəsi
+                            </label>
+
+                            <select id="setting-representative-id">
+                                <option value="">Seçilməyib</option>
+                            </select>
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="setting-graduation-date">
+                                Məzuniyyət tarixi
+                            </label>
+
+                            <input
+                                id="setting-graduation-date"
+                                type="datetime-local"
+                            >
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="setting-new-year-date">
+                                Yeni il hədəf tarixi (istəyə bağlı)
+                            </label>
+
+                            <input
+                                id="setting-new-year-date"
+                                type="datetime-local"
+                            >
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="setting-home-image">
+                                Ana səhifə şəkli
+                            </label>
+
+                            <input
+                                id="setting-home-image"
+                                type="file"
+                                accept="image/*"
+                            >
+                        </div>
+
+
+                        <button type="submit" class="btn btn-gold">
+                            Dəyişiklikləri yadda saxla
+                        </button>
+
+                    </form>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+    </main>
+
+
+    <!-- =====================================
+         FOOTER
+    ====================================== -->
+
+    <footer class="main-footer">
+
+        <div class="footer-top">
+
+            <div class="footer-brand">
+                <span>♛ 11Z</span>
+                <p>Bir sinif, min xatirə.</p>
+            </div>
+
+            <div class="footer-links">
+
+                <a href="#" data-page-link="home">Ana səhifə</a>
+                <a href="#" data-page-link="members">Şagirdlər</a>
+                <a href="#" data-page-link="memories">Xatirələr</a>
+                <a href="#" data-page-link="gallery">Qalereya</a>
+                <a href="#" data-page-link="themes">Temalar</a>
+                <a href="#" data-page-link="letters">Məktublar</a>
+                <a href="#" data-page-link="new-year">Yeni il</a>
+                <a href="#" data-page-link="graduation">Məzuniyyət</a>
+
+            </div>
+
+        </div>
+
+        <div class="footer-bottom">
+            <span>© <span id="current-year"></span> 11Z Class Memories</span>
+            <span>Made with memories ♡</span>
+        </div>
+
+    </footer>
+
+
+</div>
+
+
+<!-- =========================================
+     POST UPLOAD MODAL
+========================================= -->
+
+<div id="upload-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="upload-modal"></div>
+
+    <div class="modal-content">
+
+        <button class="modal-close" data-close-modal="upload-modal">
+            ×
+        </button>
+
+        <span class="section-eyebrow">SHARE A MEMORY</span>
+
+        <h2 id="upload-modal-title">Yeni paylaşım</h2>
+
+        <form id="upload-form">
+
+            <input type="hidden" id="post-edit-id">
+
+            <div class="form-group" id="post-media-group">
+                <label for="post-media">Şəkil və ya video</label>
+
+                <input
+                    id="post-media"
+                    type="file"
+                    accept="image/*,video/*"
+                    required
+                >
+            </div>
+
+            <div id="upload-preview" class="upload-preview"></div>
+
+            <div class="form-group">
+                <label for="post-caption">Açıqlama</label>
+
+                <textarea
+                    id="post-caption"
+                    placeholder="Bu xatirə haqqında..."
+                    maxlength="2000"
+                ></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="post-theme">Tema (istəyə bağlı)</label>
+
+                <select id="post-theme">
+                    <option value="">Temasız</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="post-visibility">Görünürlük</label>
+
+                <select id="post-visibility">
+                    <option value="public">Public — hamı görə bilər</option>
+                    <option value="private">Private — yalnız üzvlər</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-full" id="upload-submit-btn">
+                Paylaş
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     EDIT PROFILE MODAL
+========================================= -->
+
+<div id="profile-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="profile-modal"></div>
+
+    <div class="modal-content">
+
+        <button class="modal-close" data-close-modal="profile-modal">
+            ×
+        </button>
+
+        <h2>Profili redaktə et</h2>
+
+        <form id="edit-profile-form">
+
+            <div class="form-group">
+                <label for="edit-fullname">Ad və soyad</label>
+                <input id="edit-fullname" type="text" required>
+            </div>
+
+            <div class="form-group">
+                <label for="edit-nickname">Ləqəb</label>
+                <input id="edit-nickname" type="text">
+            </div>
+
+            <div class="form-group">
+                <label for="edit-bio">Bio</label>
+                <textarea id="edit-bio" maxlength="500"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="edit-best-friend">Ən yaxın dostum</label>
+                <select id="edit-best-friend">
+                    <option value="">Seçilməyib</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="edit-favourite-teacher">
+                    Sevimli müəllimim
+                </label>
+
+                <select id="edit-favourite-teacher">
+                    <option value="">Seçilməyib</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="edit-avatar">Profil şəkli</label>
+                <input id="edit-avatar" type="file" accept="image/*">
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-full">
+                Yadda saxla
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     ADMIN STUDENT MODAL
+========================================= -->
+
+<div id="student-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="student-modal"></div>
+
+    <div class="modal-content">
+
+        <button class="modal-close" data-close-modal="student-modal">
+            ×
+        </button>
+
+        <h2 id="student-modal-title">Şagird əlavə et</h2>
+
+        <form id="student-form">
+
+            <input type="hidden" id="student-id">
+
+            <div class="form-group">
+                <label for="student-fullname">Ad və soyad</label>
+                <input id="student-fullname" required>
+            </div>
+
+            <div class="form-group">
+                <label for="student-username">İstifadəçi adı</label>
+                <input id="student-username" required>
+            </div>
+
+            <div class="form-group">
+                <label for="student-email">Email</label>
+                <input id="student-email" type="email" placeholder="example@mail.com">
+            </div>
+
+            <div class="form-group">
+                <label for="student-role">Rol</label>
+                <select id="student-role">
+                    <option value="member">Sinif üzvü</option>
+                    <option value="admin">Administrator</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="student-password">İlkin şifrə (istəyə bağlı — Supabase Auth üçün)</label>
+                <input id="student-password" type="password" placeholder="Minimum 6 simvol">
+                <small class="form-hint">Qeyd: Təhlükəsizlik üçün Auth hesablarını Supabase Dashboard və ya Edge Function ilə yaratmaq tövsiyə olunur.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="student-nickname">Ləqəb</label>
+                <input id="student-nickname">
+            </div>
+
+            <div class="form-group">
+                <label for="student-note">Yaddaqalan qeyd</label>
+                <textarea id="student-note"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="student-photo">Profil şəkli</label>
+                <input id="student-photo" type="file" accept="image/*">
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-full">
+                Yadda saxla
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     ADMIN THEME MODAL
+========================================= -->
+
+<div id="theme-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="theme-modal"></div>
+
+    <div class="modal-content">
+
+        <button class="modal-close" data-close-modal="theme-modal">
+            ×
+        </button>
+
+        <h2 id="theme-modal-title">Yeni tema yarat</h2>
+
+        <form id="theme-form">
+
+            <input type="hidden" id="theme-id">
+
+            <div class="form-group">
+                <label for="theme-name">Tema adı</label>
+                <input id="theme-name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="theme-description">Açıqlama</label>
+                <textarea id="theme-description"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="theme-visibility">Görünürlük</label>
+
+                <select id="theme-visibility">
+                    <option value="public">Public</option>
+                    <option value="private">Private</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="theme-cover">Cover şəkli</label>
+                <input id="theme-cover" type="file" accept="image/*">
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-full">
+                Yadda saxla
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     TEACHER MODAL
+========================================= -->
+
+<div id="teacher-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="teacher-modal"></div>
+
+    <div class="modal-content">
+
+        <button class="modal-close" data-close-modal="teacher-modal">
+            ×
+        </button>
+
+        <h2 id="teacher-modal-title">Müəllim əlavə et</h2>
+
+        <form id="teacher-form">
+
+            <input type="hidden" id="teacher-id">
+
+            <div class="form-group">
+                <label for="teacher-fullname">Ad və soyad</label>
+                <input id="teacher-fullname" required>
+            </div>
+
+            <div class="form-group">
+                <label for="teacher-subject-input">Tədris etdiyi fənn</label>
+                <input id="teacher-subject-input">
+            </div>
+
+            <div class="form-group">
+                <label for="teacher-photo-input">Şəkil</label>
+                <input id="teacher-photo-input" type="file" accept="image/*">
+            </div>
+
+            <div class="form-group">
+                <label for="teacher-note-input">Qeyd</label>
+                <textarea id="teacher-note-input"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-full">
+                Yadda saxla
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     ADMIN MEMORY (TIMELINE) MODAL
+========================================= -->
+
+<div id="memory-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="memory-modal"></div>
+
+    <div class="modal-content">
+
+        <button class="modal-close" data-close-modal="memory-modal">
+            ×
+        </button>
+
+        <h2 id="memory-modal-title">Tarixçə hadisəsi əlavə et</h2>
+
+        <form id="memory-form">
+
+            <input type="hidden" id="memory-id">
+
+            <div class="form-group">
+                <label for="memory-year">İl / Tarix etiketi</label>
+                <input id="memory-year" placeholder="Məsələn: 2024 · Sentyabr" required>
+            </div>
+
+            <div class="form-group">
+                <label for="memory-title">Başlıq</label>
+                <input id="memory-title" required>
+            </div>
+
+            <div class="form-group">
+                <label for="memory-description">Açıqlama</label>
+                <textarea id="memory-description"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="memory-order">Sıra nömrəsi</label>
+                <input id="memory-order" type="number" value="0">
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-full">
+                Yadda saxla
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     ADMIN AWARD MODAL
+========================================= -->
+
+<div id="award-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="award-modal"></div>
+
+    <div class="modal-content">
+
+        <button class="modal-close" data-close-modal="award-modal">
+            ×
+        </button>
+
+        <h2 id="award-modal-title">Mükafat əlavə et</h2>
+
+        <form id="award-form">
+
+            <input type="hidden" id="award-id">
+
+            <div class="form-group">
+                <label for="award-icon">İkon / Emoji</label>
+                <input id="award-icon" placeholder="🏆" maxlength="10" value="🏆">
+            </div>
+
+            <div class="form-group">
+                <label for="award-title">Mükafatın adı</label>
+                <input id="award-title" required>
+            </div>
+
+            <div class="form-group">
+                <label for="award-description">Açıqlama / Kimə verilib</label>
+                <textarea id="award-description"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-full">
+                Yadda saxla
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     POST DETAILS MODAL
+========================================= -->
+
+<div id="post-modal" class="modal post-modal">
+
+    <div class="modal-backdrop" data-close-modal="post-modal"></div>
+
+    <div class="post-modal-content">
+
+        <button class="modal-close" data-close-modal="post-modal">
+            ×
+        </button>
+
+        <div id="post-detail-content"></div>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     CONFIRMATION MODAL
+========================================= -->
+
+<div id="confirm-modal" class="modal">
+
+    <div class="modal-backdrop" data-close-modal="confirm-modal"></div>
+
+    <div class="modal-content confirm-content">
+
+        <h2>Təsdiq et</h2>
+
+        <p id="confirm-message">
+            Bu əməliyyatı yerinə yetirmək istəyirsiniz?
+        </p>
+
+        <div class="confirm-actions">
+
+            <button
+                class="btn btn-outline"
+                id="confirm-cancel"
+            >
+                Ləğv et
+            </button>
+
+            <button
+                class="btn btn-danger"
+                id="confirm-accept"
+            >
+                Təsdiq et
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================
+     GLOBAL BACK TO TOP
+========================================= -->
+
+<button
+    id="back-to-top"
+    class="back-to-top"
+    aria-label="Yuxarı qayıt"
+>
+    ↑
+</button>
+
+
+</body>
+</html>
