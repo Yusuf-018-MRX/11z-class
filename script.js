@@ -426,21 +426,22 @@ async function getFunctionErrorMessage(functionError) {
 
     const context = functionError.context;
     if (context) {
+        const status = context.status ? `HTTP ${context.status}: ` : "";
         try {
             if (typeof context.clone === "function") {
                 const response = context.clone();
                 const contentType = response.headers?.get("content-type") || "";
                 if (contentType.includes("application/json")) {
                     const body = await response.json();
-                    if (body?.error) return body.error;
+                    if (body?.error) return `${status}${body.error}`;
                 } else {
                     const text = await response.text();
-                    if (text) return text;
+                    if (text) return `${status}${text}`;
                 }
             } else if (typeof context === "string") {
-                return context;
+                return `${status}${context}`;
             } else if (context.error) {
-                return context.error;
+                return `${status}${context.error}`;
             }
         } catch (_) {
             // Fall back to the client error message below.
@@ -2848,8 +2849,17 @@ function setupAdminEvents() {
 
                     let data = null;
                     if (pw) {
+                        const { data: sessionData, error: sessionError } =
+                            await supabaseClient.auth.getSession();
+                        if (sessionError || !sessionData?.session?.access_token) {
+                            throw new Error(t("Admin sessiyası tapılmadı. Çıxıb yenidən daxil olun.", "Admin session not found. Sign out and sign in again."));
+                        }
+
                         const { data: functionData, error: functionError } =
                             await supabaseClient.functions.invoke("create-student", {
+                                headers: {
+                                    Authorization: `Bearer ${sessionData.session.access_token}`
+                                },
                                 body: {
                                     ...payload,
                                     password: pw
