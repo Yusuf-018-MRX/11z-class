@@ -1,0 +1,107 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
+};
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (request.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+
+    if (!supabaseUrl || !serviceRoleKey || !anonKey) {
+      throw new Error("Missing Supabase environment variables");
+    }
+
+    const authorization = request.headers.get("Authorization");
+    if (!authorization) {
+      throw new Error("Missing authorization header");
+    }
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authorization } }
+    });
+    const { data: authData, error: authError } = await userClient.auth.getUser();
+    if (authError || !authData.user) {
+      throw new Error("Invalid or expired session");
+    }
+
+    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: admin, error: adminError } = await adminClient
+      .from("students")
+      .select("id")
+      .eq("auth_id", authData.user.id)
+      .eq("role", "admin")
+      .maybeSingle();
+
+    if (adminError) throw adminError;
+    if (!admin) throw new Error("Only administrators can create student accounts");
+
+    const body = await request.json();
+    const email = String(body.email || "").trim().toLowerCase();
+    const username = String(body.username || "").trim();
+    const password = String(body.password || "");
+
+    if (!email) throw new Error("Email is required");
+    if (!username) throw new Error("Username is required");
+    if (password.length < 6) throw new Error("Password must be at least 6 characters");
+
+    const { data: createdUser, error: createError } =
+      await adminClient.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { username }
+      });
+
+    if (createError) throw createError;
+    if (!createdUser.user) throw new Error("Auth user was not created");
+
+    const profile = {
+      full_name: String(body.full_name || "").trim(),
+      username,
+      email,
+      role: body.role === "admin" ? "admin" : "member",
+      nickname: String(body.nickname || "").trim(),
+      note: String(body.note || "").trim(),
+      avatar_url: String(body.avatar_url || ""),
+      auth_id: createdUser.user.id
+    };
+
+    const { data: student, error: insertError } = await adminClient
+      .from("students")
+      .insert(profile)
+      .select("*")
+      .single();
+
+    if (insertError) {
+      await adminClient.auth.admin.deleteUser(createdUser.user.id);
+      throw insertError;
+    }
+
+    return new Response(JSON.stringify({ student }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  } catch (error) {
+    return new Response(JSON.stringify({
+      error: error instanceof Error ? error.message : "Unknown error"
+    }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  }
+});

@@ -41,4 +41,10 @@
 5. `script.js` faylının yuxarısındakı `SUPABASE_URL` və `SUPABASE_ANON_KEY` dəyərlərinin öz layihənizə uyğun olduğunu yoxlayın.
 6. `index.html` faylını istənilən statik host-da (Vercel, Netlify, GitHub Pages) və ya lokal serverdə açın.
 
-> **Qeyd:** Brauzerdən (anon key ilə) yeni Supabase Auth istifadəçisi yaratmaq təhlükəsiz deyil. Yeni şagird üçün Auth hesabını Supabase Dashboard-dan və ya ayrıca Supabase Edge Function (`service_role`) ilə yaradıb `auth_id`-ni `students` cədvəlinə bağlayın.
+> **Qeyd:** Yeni şagirdin email + şifrə ilə giriş hesabı yaratmaq üçün `supabase/functions/create-student` Edge Function-ı deploy edin:
+>
+> ```bash
+> supabase functions deploy create-student
+> ```
+>
+> Deploydan sonra admin panelində eyni anda email, şifrə və tələb olunan profil məlumatlarını doldurun. Function admin sessiyasını yoxlayır və `auth_id` sahəsini təhlükəsiz şəkildə bağlayır.

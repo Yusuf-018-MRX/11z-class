@@ -2812,25 +2812,50 @@ function setupAdminEvents() {
                     state.students = state.students.map((s) => (s.id === id ? data : s));
                     showToast(t("Şagird yeniləndi!", "Student updated!"));
                 } else {
-                    const { data, error } = await supabaseClient
-                        .from("students")
-                        .insert(payload)
-                        .select()
-                        .single();
-                    if (error) throw error;
-                    state.students.push(data);
                     const pw = getElement("student-password").value;
-                    if (pw) {
-                        showToast(
-                            t(
-                                "Şagird profili yaradıldı. Auth şifrəsini Supabase Dashboard / Edge Function ilə bağlayın.",
-                                "Student profile created. Link Auth credentials in Supabase Dashboard or Edge Function."
-                            ),
-                            "warning"
-                        );
-                    } else {
-                        showToast(t("Şagird əlavə edildi!", "Student added!"));
+                    if (pw && !payload.email) {
+                        throw new Error(t("Şifrə ilə hesab yaratmaq üçün email daxil edin.", "Enter an email address to create an account with a password."));
                     }
+
+                    let data = null;
+                    if (pw) {
+                        const { data: functionData, error: functionError } =
+                            await supabaseClient.functions.invoke("create-student", {
+                                body: {
+                                    ...payload,
+                                    password: pw
+                                }
+                            });
+
+                        if (functionError) {
+                            throw new Error(
+                                t(
+                                    "Auth hesabı yaradıla bilmədi. Edge Function layihədə deploy olunub və açıqdırsa yenidən yoxlayın.",
+                                    "The Auth account could not be created. Make sure the Edge Function is deployed and try again."
+                                )
+                            );
+                        }
+
+                        data = functionData?.student;
+                        if (!data) {
+                            throw new Error(t("Auth hesabı yarandı, lakin şagird profili qaytarılmadı.", "The Auth account was created, but the student profile was not returned."));
+                        }
+                    } else {
+                        const { data: inserted, error: insertError } = await supabaseClient
+                            .from("students")
+                            .insert(payload)
+                            .select()
+                            .single();
+                        if (insertError) throw insertError;
+                        data = inserted;
+                    }
+
+                    state.students.push(data);
+                    showToast(
+                        pw
+                            ? t("Şagird və giriş hesabı uğurla yaradıldı!", "Student and login account created successfully!")
+                            : t("Şagird əlavə edildi!", "Student added!")
+                    );
                 }
 
                 closeModal("student-modal");
