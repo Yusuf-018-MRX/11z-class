@@ -1987,6 +1987,27 @@
 
 
 <!-- =========================================
+     IMAGE CROP MODAL
+========================================= -->
+
+<div id="crop-modal" class="modal">
+    <div class="modal-backdrop" data-close-modal="crop-modal"></div>
+    <div class="modal-content image-crop-modal">
+        <button class="modal-close" data-close-modal="crop-modal">×</button>
+        <h2 id="crop-modal-title">Crop image</h2>
+        <div id="crop-stage" class="crop-stage">
+            <img id="crop-image" draggable="false" alt="Image crop preview">
+        </div>
+        <div class="crop-controls">
+            <span>Zoom</span>
+            <input id="crop-zoom" type="range" min="1" max="3" step="0.01" value="1">
+        </div>
+        <button type="button" id="crop-apply-btn" class="btn btn-gold btn-full">Apply crop</button>
+    </div>
+</div>
+
+
+<!-- =========================================
      CONFIRMATION MODAL
 ========================================= -->
 

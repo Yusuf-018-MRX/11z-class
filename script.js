@@ -52,6 +52,8 @@ const state = {
     localCallStream: null,
     remoteCallStream: null,
     incomingCall: null,
+    croppedFiles: {},
+    imageCrop: null,
 
     currentPage: "home",
     currentProfileId: null,
@@ -211,6 +213,181 @@ function getPostThemeId(postId) {
 
 function t(azText, enText) {
     return state.language === "en" ? enText : azText;
+}
+
+function openImageCrop(file, inputId, title, aspect = 16 / 10, outputWidth = 1200, outputHeight = 750) {
+    if (!file || !file.type.startsWith("image/")) return;
+
+    const cropUrl = URL.createObjectURL(file);
+    state.imageCrop = {
+        file,
+        inputId,
+        cropUrl,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        aspect,
+        outputWidth,
+        outputHeight,
+        naturalWidth: 0,
+        naturalHeight: 0
+    };
+
+    setText("crop-modal-title", title);
+    const stage = getElement("crop-stage");
+    stage.style.aspectRatio = String(aspect);
+    stage.style.height = "auto";
+
+    const image = getElement("crop-image");
+    image.onload = () => {
+        state.imageCrop.naturalWidth = image.naturalWidth;
+        state.imageCrop.naturalHeight = image.naturalHeight;
+        renderImageCrop();
+    };
+    image.src = cropUrl;
+    getElement("crop-zoom").value = "1";
+    openModal("crop-modal");
+}
+
+function renderImageCrop() {
+    const crop = state.imageCrop;
+    if (!crop) return;
+    const stage = getElement("crop-stage");
+    const image = getElement("crop-image");
+    const stageRect = stage.getBoundingClientRect();
+    if (!stageRect.width) return;
+
+    const baseScale = Math.max(
+        stageRect.width / crop.naturalWidth,
+        stageRect.height / crop.naturalHeight
+    );
+    const renderedWidth = crop.naturalWidth * baseScale * crop.zoom;
+    const renderedHeight = crop.naturalHeight * baseScale * crop.zoom;
+    const maxPanX = Math.max(0, (renderedWidth - stageRect.width) / 2);
+    const maxPanY = Math.max(0, (renderedHeight - stageRect.height) / 2);
+    crop.panX = Math.max(-maxPanX, Math.min(maxPanX, crop.panX));
+    crop.panY = Math.max(-maxPanY, Math.min(maxPanY, crop.panY));
+
+    image.style.width = `${renderedWidth}px`;
+    image.style.height = `${renderedHeight}px`;
+    image.style.left = `calc(50% + ${crop.panX}px)`;
+    image.style.top = `calc(50% + ${crop.panY}px)`;
+}
+
+async function applyImageCrop() {
+    const crop = state.imageCrop;
+    if (!crop) return;
+
+    const stage = getElement("crop-stage");
+    const stageRect = stage.getBoundingClientRect();
+    const baseScale = Math.max(
+        stageRect.width / crop.naturalWidth,
+        stageRect.height / crop.naturalHeight
+    );
+    const renderedWidth = crop.naturalWidth * baseScale * crop.zoom;
+    const renderedHeight = crop.naturalHeight * baseScale * crop.zoom;
+    const imageLeft = stageRect.width / 2 + crop.panX - renderedWidth / 2;
+    const imageTop = stageRect.height / 2 + crop.panY - renderedHeight / 2;
+
+    const sourceWidth = stageRect.width / (renderedWidth / crop.naturalWidth);
+    const sourceHeight = stageRect.height / (renderedHeight / crop.naturalHeight);
+    const sourceX = Math.max(0, Math.min(crop.naturalWidth - sourceWidth, -imageLeft / (renderedWidth / crop.naturalWidth)));
+    const sourceY = Math.max(0, Math.min(crop.naturalHeight - sourceHeight, -imageTop / (renderedHeight / crop.naturalHeight)));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = crop.outputWidth;
+    canvas.height = crop.outputHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(
+        getElement("crop-image"),
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) return;
+
+    const croppedFile = new File(
+        [blob],
+        crop.file.name.replace(/\.[^.]+$/, "") + "-cropped.jpg",
+        { type: "image/jpeg" }
+    );
+    state.croppedFiles[crop.inputId] = croppedFile;
+    closeModal("crop-modal");
+    URL.revokeObjectURL(crop.cropUrl);
+    state.imageCrop = null;
+    showToast(t("Şəkil seçdiyiniz görünüşə kəsildi.", "Image cropped to your selected view."));
+}
+
+function setupImageCropEvents() {
+    const cropConfigs = [
+        ["theme-cover", "Crop theme image", 1, 1200, 1200],
+        ["setting-home-image", "Crop home background", 16 / 10, 1600, 1000],
+        ["edit-avatar", "Crop profile photo", 1, 512, 512],
+        ["student-photo", "Crop profile photo", 1, 512, 512],
+        ["teacher-photo-input", "Crop teacher photo", 1, 512, 512]
+    ];
+
+    cropConfigs.forEach(([inputId, title, aspect, width, height]) => {
+        const input = getElement(inputId);
+        if (!input) return;
+        input.addEventListener("change", () => {
+            const file = input.files?.[0];
+            if (file) openImageCrop(file, inputId, title, aspect, width, height);
+        });
+    });
+
+    const zoom = getElement("crop-zoom");
+    if (zoom) {
+        zoom.addEventListener("input", () => {
+            if (state.imageCrop) {
+                state.imageCrop.zoom = Number(zoom.value);
+                renderImageCrop();
+            }
+        });
+    }
+
+    const stage = getElement("crop-stage");
+    if (stage) {
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let startPanX = 0;
+        let startPanY = 0;
+        stage.addEventListener("pointerdown", (event) => {
+            if (!state.imageCrop) return;
+            dragging = true;
+            startX = event.clientX;
+            startY = event.clientY;
+            startPanX = state.imageCrop.panX;
+            startPanY = state.imageCrop.panY;
+            stage.classList.add("dragging");
+            stage.setPointerCapture(event.pointerId);
+        });
+        stage.addEventListener("pointermove", (event) => {
+            if (!dragging || !state.imageCrop) return;
+            state.imageCrop.panX = startPanX + event.clientX - startX;
+            state.imageCrop.panY = startPanY + event.clientY - startY;
+            renderImageCrop();
+        });
+        stage.addEventListener("pointerup", () => {
+            dragging = false;
+            stage.classList.remove("dragging");
+        });
+        stage.addEventListener("pointercancel", () => {
+            dragging = false;
+            stage.classList.remove("dragging");
+        });
+    }
+
+    const apply = getElement("crop-apply-btn");
+    if (apply) apply.addEventListener("click", applyImageCrop);
 }
 
 function padTwo(num) {
@@ -2361,9 +2538,11 @@ function setupProfileEvents() {
             try {
                 let avatarUrl = state.student.avatar_url || "";
                 const fileInput = getElement("edit-avatar");
-                if (fileInput.files?.[0]) {
-                    const uploaded = await uploadMediaFile(fileInput.files[0], "avatars");
+                const selectedAvatar = state.croppedFiles["edit-avatar"] || fileInput.files?.[0];
+                if (selectedAvatar) {
+                    const uploaded = await uploadMediaFile(selectedAvatar, "avatars");
                     avatarUrl = uploaded.url;
+                    delete state.croppedFiles["edit-avatar"];
                 }
 
                 const payload = {
@@ -3481,11 +3660,14 @@ function setupAdminEvents() {
             try {
                 const id = getElement("student-id").value;
                 const photoFile = getElement("student-photo").files?.[0];
+                const selectedPhotoFile =
+                    state.croppedFiles["student-photo"] || photoFile;
                 const existing = id ? getStudentById(id) : null;
                 let avatarUrl = existing?.avatar_url || "";
 
-                if (photoFile) {
-                    avatarUrl = (await uploadMediaFile(photoFile, "avatars")).url;
+                if (selectedPhotoFile) {
+                    avatarUrl = (await uploadMediaFile(selectedPhotoFile, "avatars")).url;
+                    delete state.croppedFiles["student-photo"];
                 }
 
                 const payload = {
@@ -3610,10 +3792,13 @@ function setupAdminEvents() {
             try {
                 const id = getElement("teacher-id").value;
                 const photoFile = getElement("teacher-photo-input").files?.[0];
+                const selectedPhotoFile =
+                    state.croppedFiles["teacher-photo-input"] || photoFile;
                 const existing = id ? getTeacherById(id) : null;
                 let photoUrl = existing?.photo_url || "";
-                if (photoFile) {
-                    photoUrl = (await uploadMediaFile(photoFile, "teachers")).url;
+                if (selectedPhotoFile) {
+                    photoUrl = (await uploadMediaFile(selectedPhotoFile, "teachers")).url;
+                    delete state.croppedFiles["teacher-photo-input"];
                 }
 
                 const payload = {
@@ -3667,10 +3852,13 @@ function setupAdminEvents() {
             try {
                 const id = getElement("theme-id").value;
                 const coverFile = getElement("theme-cover").files?.[0];
+                const selectedCoverFile =
+                    state.croppedFiles["theme-cover"] || coverFile;
                 const existing = id ? getThemeById(id) : null;
                 let coverUrl = existing?.cover_url || "";
-                if (coverFile) {
-                    coverUrl = (await uploadMediaFile(coverFile, "themes")).url;
+                if (selectedCoverFile) {
+                    coverUrl = (await uploadMediaFile(selectedCoverFile, "themes")).url;
+                    delete state.croppedFiles["theme-cover"];
                 }
 
                 const payload = {
@@ -3834,9 +4022,12 @@ function setupAdminEvents() {
                 ]);
 
                 const homeImageFile = getElement("setting-home-image").files?.[0];
-                if (homeImageFile) {
-                    const uploaded = await uploadMediaFile(homeImageFile, "settings");
+                const selectedHomeImage =
+                    state.croppedFiles["setting-home-image"] || homeImageFile;
+                if (selectedHomeImage) {
+                    const uploaded = await uploadMediaFile(selectedHomeImage, "settings");
                     await saveSettingPair("home_image", uploaded.url);
+                    delete state.croppedFiles["setting-home-image"];
                 }
 
                 renderAllPages();
@@ -4126,6 +4317,7 @@ function setupLanguageToggle() {
 function setupInitialEvents() {
     setupAuthentication();
     setupChatEvents();
+    setupImageCropEvents();
     setupModalEvents();
     setupNavigation();
     setupProfileEvents();
