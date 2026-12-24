@@ -632,6 +632,40 @@ img {
     transition: var(--transition);
 }
 
+.dropdown-menu {
+    width: 320px;
+}
+
+.dropdown-menu .theme-orb-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+}
+
+.theme-orb {
+    width: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid var(--gold);
+    background: var(--green-dark);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.theme-orb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.theme-orb-name {
+    font-family: var(--font-heading);
+    font-size: 14px;
+    color: var(--green);
+}
+
 .dropdown-menu a:hover {
     background: var(--green-soft);
     color: var(--green);
@@ -2101,12 +2135,12 @@ img {
 
 .theme-card {
     position: relative;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    height: 330px;
-    background: var(--green-dark);
+    height: 320px;
+    border-radius: 24px;
+    overflow: visible;
+    background: transparent;
     cursor: pointer;
-    box-shadow: var(--shadow-sm);
+    box-shadow: none;
     transition: var(--transition);
 }
 
@@ -2115,29 +2149,45 @@ img {
     box-shadow: var(--shadow-lg);
 }
 
-.theme-card > img {
+.theme-card-orb {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    width: 220px;
+    height: 220px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    overflow: hidden;
+    border: 5px solid var(--cream-light);
+    background: var(--green-dark);
+    box-shadow: 0 18px 35px rgba(12, 73, 52, 0.24);
+}
+
+.theme-card-orb img {
     width: 100%;
     height: 100%;
+    object-fit: cover;
     opacity: 0.75;
     transition: transform 0.7s ease;
 }
 
-.theme-card:hover > img {
+.theme-card:hover .theme-card-orb img {
     transform: scale(1.07);
 }
 
 .theme-card-overlay {
     position: absolute;
-    inset: 0;
-    padding: 25px;
+    left: 50%;
+    bottom: 0;
+    width: 100%;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    justify-content: end;
-    background: linear-gradient(
-        transparent 20%,
-        rgba(0,0,0,0.85)
-    );
-    color: var(--white);
+    align-items: center;
+    transform: translateX(-50%);
+    background: transparent;
+    color: var(--green);
+    text-align: center;
 }
 
 .theme-card-overlay h3 {
@@ -2148,8 +2198,17 @@ img {
 
 .theme-card-overlay p {
     font-size: 11px;
-    opacity: 0.75;
+    opacity: 0.65;
     margin-top: 7px;
+}
+
+.theme-detail-cover {
+    width: 260px;
+    height: 260px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 6px solid var(--cream-light);
+    box-shadow: 0 20px 45px rgba(12, 73, 52, 0.24);
 }
 
 .theme-visibility {

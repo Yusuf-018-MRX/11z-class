@@ -1835,15 +1835,17 @@ function setupUploadEvents() {
     if (mediaInput && preview) {
         mediaInput.addEventListener("change", () => {
             clearUploadPreview();
-            const file = mediaInput.files?.[0];
-            if (!file) return;
+            const files = Array.from(mediaInput.files || []);
+            if (!files.length) return;
 
-            state.uploadPreviewUrl = URL.createObjectURL(file);
-            if (file.type.startsWith("video/")) {
-                preview.innerHTML = `<video src="${state.uploadPreviewUrl}" controls playsinline></video>`;
-            } else {
-                preview.innerHTML = `<img src="${state.uploadPreviewUrl}" alt="Önizləmə">`;
-            }
+            preview.innerHTML = files
+                .map((file) => {
+                    const url = URL.createObjectURL(file);
+                    return file.type.startsWith("video/")
+                        ? `<video src="${url}" controls playsinline></video>`
+                        : `<img src="${url}" alt="Önizləmə">`;
+                })
+                .join("");
             preview.classList.add("visible");
         });
     }
@@ -1888,38 +1890,46 @@ function setupUploadEvents() {
 
                     showToast(t("Paylaşım yeniləndi!", "Post updated!"));
                 } else {
-                    const file = mediaInput.files?.[0];
-                    if (!file) {
+                    const files = Array.from(mediaInput.files || []);
+                    if (!files.length) {
                         showToast(t("Şəkil və ya video seçin.", "Select an image or video."), "error");
                         return;
                     }
 
-                    const uploaded = await uploadMediaFile(file, "posts");
-                    const { data, error } = await supabaseClient
-                        .from("posts")
-                        .insert({
-                            author_id: state.student.id,
-                            media_url: uploaded.url,
-                            media_type: uploaded.type,
-                            caption,
-                            visibility
-                        })
-                        .select()
-                        .single();
-
-                    if (error) throw error;
-                    state.posts.unshift(data);
-
-                    if (themeId) {
-                        const { data: rel, error: relErr } = await supabaseClient
-                            .from("theme_items")
-                            .insert({ theme_id: themeId, post_id: data.id })
+                    const createdPosts = [];
+                    for (const file of files) {
+                        const uploaded = await uploadMediaFile(file, "posts");
+                        const { data, error } = await supabaseClient
+                            .from("posts")
+                            .insert({
+                                author_id: state.student.id,
+                                media_url: uploaded.url,
+                                media_type: uploaded.type,
+                                caption,
+                                visibility
+                            })
                             .select()
                             .single();
-                        if (!relErr && rel) state.themeItems.push(rel);
+
+                        if (error) throw error;
+                        createdPosts.push(data);
+
+                        if (themeId) {
+                            const { data: rel, error: relErr } = await supabaseClient
+                                .from("theme_items")
+                                .insert({ theme_id: themeId, post_id: data.id })
+                                .select()
+                                .single();
+                            if (!relErr && rel) state.themeItems.push(rel);
+                        }
                     }
 
-                    showToast(t("Paylaşım əlavə edildi!", "Post shared!"));
+                    state.posts.unshift(...createdPosts.reverse());
+                    showToast(
+                        createdPosts.length === 1
+                            ? t("Paylaşım əlavə edildi!", "Post shared!")
+                            : t(`${createdPosts.length} paylaşım əlavə edildi!`, `${createdPosts.length} posts shared!`)
+                    );
                 }
 
                 clearUploadPreview();
@@ -2119,7 +2129,14 @@ function renderThemesDropdown() {
     const themes = getVisibleThemes();
     const linksHTML = themes
         .map(
-            (th) => `<a href="#" data-open-theme="${escapeHTML(th.id)}">★ ${escapeHTML(th.name)}</a>`
+            (th) => `
+                <a href="#" class="theme-orb-link" data-open-theme="${escapeHTML(th.id)}">
+                    <span class="theme-orb">
+                        <img src="${escapeHTML(th.cover_url || "assets/images/class-background.jpg")}" alt="${escapeHTML(th.name)}">
+                    </span>
+                    <span class="theme-orb-name">${escapeHTML(th.name)}</span>
+                </a>
+            `
         )
         .join("");
 
@@ -2149,7 +2166,9 @@ function renderThemesPage() {
             const count = state.themeItems.filter((ti) => ti.theme_id === th.id).length;
             return `
                 <div class="theme-card" data-open-theme="${escapeHTML(th.id)}">
-                    <img src="${escapeHTML(th.cover_url || "assets/images/class-background.jpg")}" alt="${escapeHTML(th.name)}" loading="lazy" onerror="this.src='assets/images/class-background.jpg'">
+                    <div class="theme-card-orb">
+                        <img src="${escapeHTML(th.cover_url || "assets/images/class-background.jpg")}" alt="${escapeHTML(th.name)}" loading="lazy" onerror="this.src='assets/images/class-background.jpg'">
+                    </div>
                     <span class="theme-visibility">${th.visibility === "private" ? "PRIVATE" : "PUBLIC"}</span>
                     <div class="theme-card-overlay">
                         <h3>${escapeHTML(th.name)}</h3>
