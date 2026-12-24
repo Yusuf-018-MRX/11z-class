@@ -237,7 +237,7 @@ create policy "students_select_authenticated" on public.students for select usin
 create policy "students_update_self" on public.students for update
     using (auth_id = auth.uid() or public.is_admin())
     with check (
-        (auth_id = auth.uid() and role = (select role from public.students where id = students.id))
+        auth_id = auth.uid()
         or public.is_admin()
     );
 create policy "students_admin_insert" on public.students for insert with check (public.is_admin());
