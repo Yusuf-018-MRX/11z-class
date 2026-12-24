@@ -7,8 +7,8 @@
    1. SUPABASE CONFIGURATION
 ========================================= */
 
-const SUPABASE_URL = "https://vclyaisxdvogwbawetxl.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_Ixfhsz-FOp5GPa4BRR4rhw_aEJOPVUw";
+const SUPABASE_URL = window.SUPABASE_CONFIG?.url || "";
+const SUPABASE_ANON_KEY = window.SUPABASE_CONFIG?.anonKey || "";
 const STORAGE_BUCKET = "media";
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;

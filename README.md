@@ -34,12 +34,45 @@
 
 ## Quraşdırma (Supabase)
 
-1. [Supabase](https://supabase.com/) layihənizdə **SQL Editor**-u açın.
-2. [supabase/schema.sql](supabase/schema.sql) faylının məzmununu yapışdırıb **Run** edin.
-3. **Authentication → Users** bölməsindən ilk admin hesabını (email + şifrə) yaradın.
-4. `students` cədvəlində həmin istifadəçi üçün sətir əlavə edin və `auth_id` sahəsinə yaratdığınız Auth istifadəçisinin UUID-sini, `role` sahəsinə isə `admin` yazın.
-5. `script.js` faylının yuxarısındakı `SUPABASE_URL` və `SUPABASE_ANON_KEY` dəyərlərinin öz layihənizə uyğun olduğunu yoxlayın.
-6. `index.html` faylını istənilən statik host-da (Vercel, Netlify, GitHub Pages) və ya lokal serverdə açın.
+1. Supabase-də yeni layihə yaradın.
+2. **SQL Editor**-də [supabase/schema.sql](supabase/schema.sql) faylının tam məzmununu `Run` edin.
+3. **Authentication → Users** bölməsindən ilk admin hesabını email və şifrə ilə yaradın.
+4. Admin istifadəçisini altdakı SQL-də `AUTH_EMAIL` yerinə öz emailiniz yazaraq tələb olunan profilə bağlayın:
+
+```sql
+insert into public.students (
+    auth_id,
+    username,
+    email,
+    full_name,
+    role
+)
+select
+    u.id,
+    'admin',
+    u.email,
+    'Administrator',
+    'admin'
+from auth.users u
+where u.email = 'AUTH_EMAIL'
+on conflict (auth_id) do update
+set role = 'admin';
+```
+
+5. Supabase **Project Settings → API** səhifəsindən `Project URL` və `Publishable key` dəyərlərini götürün.
+6. [supabase-config.js](supabase-config.js) faylında bu dəyərləri yazın.
+7. Terminaldan Edge Function-u deploy edin:
+
+```bash
+npx supabase login
+npx supabase link --project-ref PROJECT_REF
+npx supabase functions deploy create-student
+npx supabase secrets set SUPABASE_URL=https://PROJECT_REF.supabase.co
+npx supabase secrets set SUPABASE_ANON_KEY=PUBLISHABLE_KEY
+npx supabase secrets set SUPABASE_SERVICE_ROLE_KEY=SERVICE_ROLE_KEY
+```
+
+8. `index.html` faylını statik host-da və ya lokal serverdə açın.
 
 > **Qeyd:** Yeni şagirdin email + şifrə ilə giriş hesabı yaratmaq üçün `supabase/functions/create-student` Edge Function-ı deploy edin:
 >
