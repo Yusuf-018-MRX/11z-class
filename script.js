@@ -2910,7 +2910,15 @@ function setupAdminEvents() {
 
                         data = functionData?.student;
                         if (!data) {
-                            throw new Error(t("Auth hesabı yarandı, lakin şagird profili qaytarılmadı.", "The Auth account was created, but the student profile was not returned."));
+                            const functionErrorDetails =
+                                functionData?.error ||
+                                functionData?.message ||
+                                "";
+                            throw new Error(
+                                functionErrorDetails
+                                    ? t(`Auth hesabı yaradıla bilmədi: ${functionErrorDetails}`, `The Auth account could not be created: ${functionErrorDetails}`)
+                                    : t("Auth hesabı yarandı, lakin şagird profili qaytarılmadı.", "The Auth account was created, but the student profile was not returned.")
+                            );
                         }
                     } else {
                         const { data: inserted, error: insertError } = await supabaseClient

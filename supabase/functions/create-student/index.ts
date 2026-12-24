@@ -105,8 +105,18 @@ Deno.serve(async (request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
   } catch (error) {
+    let details = "Unknown error";
+    if (error instanceof Error) {
+      details = error.message;
+    } else if (typeof error === "object" && error !== null) {
+      const responseError = error as { message?: string; msg?: string };
+      details = responseError.message || responseError.msg || JSON.stringify(error);
+    } else if (error) {
+      details = String(error);
+    }
+
     return new Response(JSON.stringify({
-      error: error instanceof Error ? error.message : "Unknown error"
+      error: details || "Unknown error"
     }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" }
