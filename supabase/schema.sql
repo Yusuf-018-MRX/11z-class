@@ -29,7 +29,7 @@ create table if not exists public.students (
     bio text default '',
     note text default '',
     avatar_url text default '',
-    role text not null default 'member' check (role in ('member', 'admin')),
+    role text not null default 'member' check (role in ('member', 'teacher', 'admin')),
     best_friend_id uuid references public.students(id) on delete set null,
     favourite_teacher_id uuid references public.teachers(id) on delete set null,
     created_at timestamptz not null default now()

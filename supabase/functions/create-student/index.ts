@@ -70,11 +70,17 @@ Deno.serve(async (request) => {
     if (createError) throw createError;
     if (!createdUser.user) throw new Error("Auth user was not created");
 
+    const requestedRole = body.role === "admin"
+      ? "admin"
+      : body.role === "teacher"
+        ? "teacher"
+        : "member";
+
     const profile = {
       full_name: String(body.full_name || "").trim(),
       username,
       email,
-      role: body.role === "admin" ? "admin" : "member",
+      role: requestedRole,
       nickname: String(body.nickname || "").trim(),
       note: String(body.note || "").trim(),
       avatar_url: String(body.avatar_url || ""),
