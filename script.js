@@ -421,6 +421,22 @@ async function resolveLoginEmail(usernameOrEmail) {
     return student?.email || null;
 }
 
+async function getFunctionErrorMessage(functionError) {
+    if (!functionError) return "";
+
+    const context = functionError.context;
+    if (context && typeof context.clone === "function") {
+        try {
+            const body = await context.clone().json();
+            if (body?.error) return body.error;
+        } catch (_) {
+            // Fall back to the client error message below.
+        }
+    }
+
+    return functionError.message || "";
+}
+
 async function loginUser(username, password) {
     if (!supabaseClient) {
         showToast(
@@ -2828,11 +2844,14 @@ function setupAdminEvents() {
                             });
 
                         if (functionError) {
+                            const details = await getFunctionErrorMessage(functionError);
                             throw new Error(
-                                t(
-                                    "Auth hesabı yaradıla bilmədi. Edge Function layihədə deploy olunub və açıqdırsa yenidən yoxlayın.",
-                                    "The Auth account could not be created. Make sure the Edge Function is deployed and try again."
-                                )
+                                details
+                                    ? t(`Auth hesabı yaradıla bilmədi: ${details}`, `The Auth account could not be created: ${details}`)
+                                    : t(
+                                        "Auth hesabı yaradıla bilmədi. Edge Function layihədə deploy olunub və açıqdırsa yenidən yoxlayın.",
+                                        "The Auth account could not be created. Make sure the Edge Function is deployed and try again."
+                                    )
                             );
                         }
 
