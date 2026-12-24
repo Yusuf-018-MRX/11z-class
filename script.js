@@ -425,10 +425,23 @@ async function getFunctionErrorMessage(functionError) {
     if (!functionError) return "";
 
     const context = functionError.context;
-    if (context && typeof context.clone === "function") {
+    if (context) {
         try {
-            const body = await context.clone().json();
-            if (body?.error) return body.error;
+            if (typeof context.clone === "function") {
+                const response = context.clone();
+                const contentType = response.headers?.get("content-type") || "";
+                if (contentType.includes("application/json")) {
+                    const body = await response.json();
+                    if (body?.error) return body.error;
+                } else {
+                    const text = await response.text();
+                    if (text) return text;
+                }
+            } else if (typeof context === "string") {
+                return context;
+            } else if (context.error) {
+                return context.error;
+            }
         } catch (_) {
             // Fall back to the client error message below.
         }
