@@ -52,7 +52,7 @@ const state = {
     memoryFilter: "all",
     galleryFilter: "all",
     activeAdminTab: "students",
-    language: localStorage.getItem("cm_lang") || "az",
+    language: "en",
 
     confirmCallback: null,
     uploadPreviewUrl: null,
@@ -2394,7 +2394,12 @@ function renderAdminStudents() {
                             <td><img src="${escapeHTML(s.avatar_url || DEFAULT_AVATAR)}" class="admin-avatar-thumb" onerror="this.src='${DEFAULT_AVATAR}'"></td>
                             <td>${escapeHTML(s.full_name)}</td>
                             <td>${escapeHTML(s.username)}</td>
-                            <td>${escapeHTML(s.role || "member")}</td>
+                            <td>${escapeHTML(({
+                                member: "Member",
+                                teacher: "Teacher",
+                                representative: "Class representative",
+                                admin: "Administrator"
+                            })[s.role || "member"] || "Member")}</td>
                             <td class="admin-actions">
                                 <button type="button" class="admin-action-btn" data-admin-edit-student="${escapeHTML(s.id)}">${t("Düzəlt", "Edit")}</button>
                                 <button type="button" class="admin-action-btn delete" data-admin-delete-student="${escapeHTML(s.id)}">${t("Sil", "Delete")}</button>
@@ -2840,6 +2845,12 @@ function setupAdminEvents() {
                         .single();
                     if (error) throw error;
                     state.students = state.students.map((s) => (s.id === id ? data : s));
+                    if (payload.role === "representative") {
+                        await supabaseClient
+                            .from("settings")
+                            .upsert({ key: "representative_id", value: data.id });
+                        state.settings.representative_id = data.id;
+                    }
                     showToast(t("Şagird yeniləndi!", "Student updated!"));
                 } else {
                     const pw = getElement("student-password").value;
@@ -2893,6 +2904,12 @@ function setupAdminEvents() {
                     }
 
                     state.students.push(data);
+                    if (payload.role === "representative" && data?.id) {
+                        await supabaseClient
+                            .from("settings")
+                            .upsert({ key: "representative_id", value: data.id });
+                        state.settings.representative_id = data.id;
+                    }
                     showToast(
                         pw
                             ? t("Şagird və giriş hesabı uğurla yaradıldı!", "Student and login account created successfully!")
@@ -3429,16 +3446,7 @@ function applyLanguage() {
 
 function setupLanguageToggle() {
     const toggle = getElement("language-toggle");
-    if (!toggle) return;
-
-    toggle.addEventListener("click", () => {
-        state.language = state.language === "az" ? "en" : "az";
-        localStorage.setItem("cm_lang", state.language);
-        applyLanguage();
-        if (!getElement("app")?.classList.contains("hidden")) {
-            renderAllPages();
-        }
-    });
+    if (toggle) toggle.remove();
 }
 
 /* =========================================

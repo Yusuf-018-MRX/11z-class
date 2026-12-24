@@ -74,6 +74,8 @@ Deno.serve(async (request) => {
       ? "admin"
       : body.role === "teacher"
         ? "teacher"
+        : body.role === "representative"
+          ? "representative"
         : "member";
 
     const profile = {
