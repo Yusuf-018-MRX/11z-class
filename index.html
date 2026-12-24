@@ -750,6 +750,7 @@
                             <h2 id="chat-thread-title">11Z Class Group</h2>
                             <p id="chat-thread-status">Everyone in the class</p>
                         </div>
+                        <button type="button" id="chat-video-call-btn" class="chat-video-call-btn" title="Start video call" hidden>📹</button>
                     </header>
                     <div id="chat-messages" class="chat-messages">
                         <div class="empty-state">
@@ -765,6 +766,28 @@
                 </section>
             </div>
         </section>
+
+        <div id="video-call-overlay" class="video-call-overlay hidden">
+            <div class="video-call-shell">
+                <div class="video-call-heading">
+                    <div>
+                        <span class="section-eyebrow">VIDEO CALL</span>
+                        <h2 id="video-call-title">Calling...</h2>
+                    </div>
+                    <span id="video-call-status" class="video-call-status">Connecting</span>
+                </div>
+                <div class="video-call-grid">
+                    <video id="video-call-local" autoplay muted playsinline></video>
+                    <video id="video-call-remote" autoplay playsinline></video>
+                </div>
+                <div class="video-call-actions">
+                    <button type="button" id="video-mute-btn" class="video-call-action" title="Mute microphone">🎤</button>
+                    <button type="button" id="video-camera-btn" class="video-call-action" title="Turn off camera">📷</button>
+                    <button type="button" id="video-call-answer-btn" class="video-call-action answer hidden">Accept</button>
+                    <button type="button" id="video-call-end-btn" class="video-call-action end" title="End call">End</button>
+                </div>
+            </div>
+        </div>
 
         <!-- =================================
              CHAT CONTACTS MODAL

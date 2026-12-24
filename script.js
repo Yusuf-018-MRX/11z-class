@@ -48,6 +48,10 @@ const state = {
     chatUnread: {},
     chatRealtime: null,
     chatTypingTimeout: null,
+    callPeer: null,
+    localCallStream: null,
+    remoteCallStream: null,
+    incomingCall: null,
 
     currentPage: "home",
     currentProfileId: null,
@@ -775,6 +779,8 @@ function renderChat() {
     const active = state.chatConversations.find((item) => item.id === state.currentChatId);
     if (active) {
         setText("chat-thread-title", getChatConversationTitle(active));
+        const callBtn = getElement("chat-video-call-btn");
+        if (callBtn) callBtn.hidden = active.kind !== "direct";
         if (active.kind === "group") {
             setText("chat-thread-status", "Everyone in the class");
         } else {
@@ -942,6 +948,13 @@ function setupChatRealtime() {
             else state.chatPresence.push(row);
             renderChat();
         })
+        .on("postgres_changes", {
+            event: "INSERT",
+            schema: "public",
+            table: "chat_call_signals"
+        }, async (payload) => {
+            await handleCallSignal(payload.new);
+        })
         .subscribe();
 }
 
@@ -1002,6 +1015,175 @@ async function openDirectChat(studentId) {
     if (data) await openChatConversation(data);
 }
 
+const callRtcConfig = {
+    iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+    ]
+};
+
+async function sendCallSignal(signalType, payload = {}, toStudentId = null) {
+    if (!state.student || !state.currentChatId) return;
+    const active = state.chatConversations.find((item) => item.id === state.currentChatId);
+    if (!active) return;
+    const recipientId = toStudentId
+        || active.memberIds?.find((id) => id !== state.student.id);
+    if (!recipientId) throw new Error("No direct-message participant found.");
+    await supabaseClient.from("chat_call_signals").insert({
+        conversation_id: state.currentChatId,
+        from_student_id: state.student.id,
+        to_student_id: recipientId,
+        signal_type: signalType,
+        payload
+    });
+}
+
+function showCallOverlay(title, status) {
+    setText("video-call-title", title);
+    setText("video-call-status", status);
+    showElement(getElement("video-call-overlay"));
+}
+
+async function startDirectVideoCall() {
+    const active = state.chatConversations.find((item) => item.id === state.currentChatId);
+    if (!active || active.kind !== "direct") {
+        showToast("Open a direct message before starting a video call.", "warning");
+        return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+        showToast("Video calls are not supported by this browser.", "error");
+        return;
+    }
+
+    try {
+        state.localCallStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: true
+        });
+        getElement("video-call-local").srcObject = state.localCallStream;
+        showCallOverlay(getChatConversationTitle(active), "Calling...");
+
+        state.callPeer = new RTCPeerConnection(callRtcConfig);
+        state.localCallStream.getTracks().forEach((track) => {
+            state.callPeer.addTrack(track, state.localCallStream);
+        });
+        state.callPeer.ontrack = (event) => {
+            getElement("video-call-remote").srcObject = event.streams[0];
+            setText("video-call-status", "Connected");
+        };
+        state.callPeer.onicecandidate = (event) => {
+            if (event.candidate) {
+                sendCallSignal("ice", { candidate: event.candidate.toJSON() });
+            }
+        };
+
+        await sendCallSignal("incoming", { type: "video" });
+        const offer = await state.callPeer.createOffer();
+        await state.callPeer.setLocalDescription(offer);
+        await sendCallSignal("offer", { sdp: offer });
+    } catch (error) {
+        await endDirectVideoCall();
+        showToast(error.message || "The camera or microphone could not be started.", "error");
+    }
+}
+
+async function acceptDirectVideoCall() {
+    const incoming = state.incomingCall;
+    if (!incoming) return;
+
+    try {
+        state.localCallStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: true
+        });
+        getElement("video-call-local").srcObject = state.localCallStream;
+        state.callPeer = new RTCPeerConnection(callRtcConfig);
+        state.localCallStream.getTracks().forEach((track) => {
+            state.callPeer.addTrack(track, state.localCallStream);
+        });
+        state.callPeer.ontrack = (event) => {
+            getElement("video-call-remote").srcObject = event.streams[0];
+            setText("video-call-status", "Connected");
+        };
+        state.callPeer.onicecandidate = (event) => {
+            if (event.candidate) {
+                sendCallSignal("ice", { candidate: event.candidate.toJSON() }, incoming.from_student_id);
+            }
+        };
+
+        await sendCallSignal("accept", {}, incoming.from_student_id);
+        if (incoming.offer) {
+            await state.callPeer.setRemoteDescription(incoming.offer);
+            const answer = await state.callPeer.createAnswer();
+            await state.callPeer.setLocalDescription(answer);
+            await sendCallSignal("answer", { sdp: answer }, incoming.from_student_id);
+        }
+        hideElement(getElement("video-call-answer-btn"));
+        setText("video-call-status", "Connecting");
+    } catch (error) {
+        await endDirectVideoCall();
+        showToast(error.message || "The call could not be accepted.", "error");
+    }
+}
+
+async function endDirectVideoCall() {
+    if (state.currentChatId && state.callPeer) {
+        const active = state.chatConversations.find((item) => item.id === state.currentChatId);
+        const recipientId = active?.memberIds?.find((id) => id !== state.student?.id)
+            || state.incomingCall?.from_student_id;
+        if (recipientId) {
+            await sendCallSignal("end", {}, recipientId).catch(() => {});
+        }
+    }
+    if (state.localCallStream) {
+        state.localCallStream.getTracks().forEach((track) => track.stop());
+    }
+    if (state.callPeer) state.callPeer.close();
+    state.callPeer = null;
+    state.localCallStream = null;
+    state.incomingCall = null;
+    getElement("video-call-local").srcObject = null;
+    getElement("video-call-remote").srcObject = null;
+    hideElement(getElement("video-call-overlay"));
+    hideElement(getElement("video-call-answer-btn"));
+}
+
+async function handleCallSignal(signal) {
+    if (signal.to_student_id !== state.student?.id) return;
+    if (signal.from_student_id === state.student?.id) return;
+    const sender = getStudentById(signal.from_student_id);
+
+    if (signal.signal_type === "incoming") {
+        state.incomingCall = {
+            from_student_id: signal.from_student_id,
+            conversation_id: signal.conversation_id,
+            offer: null
+        };
+        state.currentChatId = signal.conversation_id;
+        showCallOverlay(sender?.full_name || "Incoming caller", "Incoming video call");
+        showElement(getElement("video-call-answer-btn"));
+    } else if (signal.signal_type === "offer") {
+        if (state.incomingCall) {
+            state.incomingCall.offer = signal.payload.sdp;
+        } else {
+            state.incomingCall = {
+                from_student_id: signal.from_student_id,
+                conversation_id: signal.conversation_id,
+                offer: signal.payload.sdp
+            };
+            showCallOverlay(sender?.full_name || "Incoming caller", "Incoming video call");
+            showElement(getElement("video-call-answer-btn"));
+        }
+    } else if (signal.signal_type === "answer" && state.callPeer) {
+        await state.callPeer.setRemoteDescription(signal.payload.sdp);
+        setText("video-call-status", "Connected");
+    } else if (signal.signal_type === "ice" && state.callPeer) {
+        await state.callPeer.addIceCandidate(signal.payload.candidate);
+    } else if (signal.signal_type === "end") {
+        await endDirectVideoCall();
+    }
+}
+
 function setupChatEvents() {
     document.addEventListener("click", async (event) => {
         const conversation = event.target.closest("[data-chat-conversation]");
@@ -1019,6 +1201,41 @@ function setupChatEvents() {
             }
         }
     });
+
+    const videoCallBtn = getElement("chat-video-call-btn");
+    if (videoCallBtn) {
+        videoCallBtn.addEventListener("click", startDirectVideoCall);
+    }
+    const answerBtn = getElement("video-call-answer-btn");
+    if (answerBtn) {
+        answerBtn.addEventListener("click", acceptDirectVideoCall);
+    }
+    const endBtn = getElement("video-call-end-btn");
+    if (endBtn) {
+        endBtn.addEventListener("click", endDirectVideoCall);
+    }
+    const muteBtn = getElement("video-mute-btn");
+    if (muteBtn) {
+        muteBtn.addEventListener("click", () => {
+            if (!state.localCallStream) return;
+            const audioTracks = state.localCallStream.getAudioTracks();
+            if (!audioTracks.length) return;
+            const enabled = !audioTracks[0].enabled;
+            audioTracks.forEach((track) => { track.enabled = enabled; });
+            muteBtn.textContent = enabled ? "🎤" : "🔇";
+        });
+    }
+    const cameraBtn = getElement("video-camera-btn");
+    if (cameraBtn) {
+        cameraBtn.addEventListener("click", () => {
+            if (!state.localCallStream) return;
+            const videoTracks = state.localCallStream.getVideoTracks();
+            if (!videoTracks.length) return;
+            const enabled = !videoTracks[0].enabled;
+            videoTracks.forEach((track) => { track.enabled = enabled; });
+            cameraBtn.textContent = enabled ? "📷" : "🚫";
+        });
+    }
 
     const newMessageBtn = getElement("chat-new-message-btn");
     if (newMessageBtn) {

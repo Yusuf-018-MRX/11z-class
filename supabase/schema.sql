@@ -544,4 +544,44 @@ create policy "chat_media_authenticated_upload" on storage.objects for insert
 create policy "chat_media_owner_delete" on storage.objects for delete
     using (bucket_id = 'chat-media' and (owner = auth.uid() or public.is_admin()));
 
+create table if not exists public.chat_call_signals (
+    id uuid primary key default gen_random_uuid(),
+    conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
+    from_student_id uuid not null references public.students(id) on delete cascade,
+    to_student_id uuid not null references public.students(id) on delete cascade,
+    signal_type text not null check (signal_type in ('incoming', 'accept', 'offer', 'answer', 'ice', 'end')),
+    payload jsonb not null default '{}'::jsonb,
+    created_at timestamptz not null default now()
+);
+
+alter table public.chat_call_signals enable row level security;
+
+create policy "chat_call_signals_participant" on public.chat_call_signals
+for all
+using (
+    public.chat_is_member(conversation_id)
+    and (
+        from_student_id = public.current_student_id()
+        or to_student_id = public.current_student_id()
+    )
+)
+with check (
+    public.chat_is_member(conversation_id)
+    and from_student_id = public.current_student_id()
+    and to_student_id != public.current_student_id()
+);
+
+grant select, insert on public.chat_call_signals to authenticated;
+
+do $$ begin
+    if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime'
+          and schemaname = 'public'
+          and tablename = 'chat_call_signals'
+    ) then
+        alter publication supabase_realtime add table public.chat_call_signals;
+    end if;
+end $$;
+
 alter publication supabase_realtime add table public.chat_messages;
