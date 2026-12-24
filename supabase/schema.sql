@@ -352,3 +352,196 @@ create policy "media_auth_upload" on storage.objects for insert
 
 create policy "media_owner_or_admin_delete" on storage.objects for delete
     using (bucket_id = 'media' and (owner = auth.uid() or public.is_admin()));
+
+-- =========================================================
+-- 5. CLASS CHAT
+-- =========================================================
+
+create table if not exists public.chat_conversations (
+    id uuid primary key default gen_random_uuid(),
+    kind text not null default 'group' check (kind in ('group', 'direct')),
+    title text not null default '',
+    direct_key text unique,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create table if not exists public.chat_members (
+    conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
+    student_id uuid not null references public.students(id) on delete cascade,
+    joined_at timestamptz not null default now(),
+    primary key (conversation_id, student_id)
+);
+
+create table if not exists public.chat_messages (
+    id uuid primary key default gen_random_uuid(),
+    conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
+    sender_id uuid not null references public.students(id) on delete cascade,
+    content text not null default '',
+    media_url text default '',
+    media_type text default '' check (media_type in ('', 'photo', 'video')),
+    created_at timestamptz not null default now()
+);
+
+create table if not exists public.chat_read_receipts (
+    conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
+    student_id uuid not null references public.students(id) on delete cascade,
+    last_read_at timestamptz not null default now(),
+    primary key (conversation_id, student_id)
+);
+
+create table if not exists public.chat_presence (
+    student_id uuid primary key references public.students(id) on delete cascade,
+    last_seen_at timestamptz not null default now(),
+    typing_in uuid references public.chat_conversations(id) on delete set null
+);
+
+create or replace function public.chat_is_member(p_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+    select exists (
+        select 1
+        from public.chat_members
+        where conversation_id = p_conversation_id
+          and student_id = public.current_student_id()
+    );
+$$;
+
+create or replace function public.ensure_class_chat()
+returns uuid
+language sql
+security definer
+set search_path = public
+as $$
+    insert into public.chat_conversations (kind, title)
+    values ('group', '11Z Class Group')
+    on conflict do nothing
+    returning id
+$$;
+
+create or replace function public.ensure_current_user_in_group()
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_conversation_id uuid;
+    v_student_id uuid;
+begin
+    v_student_id := public.current_student_id();
+    if v_student_id is null then
+        return null;
+    end;
+    select id into v_conversation_id
+    from public.chat_conversations
+    where kind = 'group'
+    limit 1;
+    if v_conversation_id is null then
+        insert into public.chat_conversations (kind, title)
+        values ('group', '11Z Class Group')
+        returning id into v_conversation_id;
+    end if;
+    insert into public.chat_members (conversation_id, student_id)
+    values (v_conversation_id, v_student_id)
+    on conflict do nothing;
+    return v_conversation_id;
+end;
+$$;
+
+create or replace function public.create_direct_chat(p_other_student_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_me uuid;
+    v_key text;
+    v_conversation_id uuid;
+begin
+    v_me := public.current_student_id();
+    if v_me is null or p_other_student_id is null or v_me = p_other_student_id then
+        return null;
+    end if;
+    if v_me::text < p_other_student_id::text then
+        v_key := v_me::text || ':' || p_other_student_id::text;
+    else
+        v_key := p_other_student_id::text || ':' || v_me::text;
+    end if;
+    select id into v_conversation_id
+    from public.chat_conversations
+    where kind = 'direct' and direct_key = v_key;
+    if v_conversation_id is null then
+        insert into public.chat_conversations (kind, title, direct_key)
+        values ('direct', '', v_key)
+        returning id into v_conversation_id;
+        insert into public.chat_members (conversation_id, student_id)
+        values (v_conversation_id, v_me), (v_conversation_id, p_other_student_id);
+    end if;
+    return v_conversation_id;
+end;
+$$;
+
+grant execute on function public.ensure_current_user_in_group() to authenticated;
+grant execute on function public.create_direct_chat(uuid) to authenticated;
+
+alter table public.chat_conversations enable row level security;
+alter table public.chat_members enable row level security;
+alter table public.chat_messages enable row level security;
+alter table public.chat_read_receipts enable row level security;
+alter table public.chat_presence enable row level security;
+
+create policy "chat_conversations_member_select" on public.chat_conversations for select
+    using (public.chat_is_member(id));
+create policy "chat_conversations_member_update" on public.chat_conversations for update
+    using (public.chat_is_member(id))
+    with check (public.chat_is_member(id));
+create policy "chat_members_select" on public.chat_members for select
+    using (public.chat_is_member(conversation_id));
+create policy "chat_members_insert_admin" on public.chat_members for insert
+    with check (public.is_admin());
+create policy "chat_messages_member_select" on public.chat_messages for select
+    using (public.chat_is_member(conversation_id));
+create policy "chat_messages_member_insert" on public.chat_messages for insert
+    with check (
+        sender_id = public.current_student_id()
+        and public.chat_is_member(conversation_id)
+    );
+create policy "chat_read_member_all" on public.chat_read_receipts for all
+    using (
+        student_id = public.current_student_id()
+        and public.chat_is_member(conversation_id)
+    )
+    with check (
+        student_id = public.current_student_id()
+        and public.chat_is_member(conversation_id)
+    );
+create policy "chat_presence_select_authenticated" on public.chat_presence for select
+    using (auth.role() = 'authenticated');
+create policy "chat_presence_upsert_self" on public.chat_presence for all
+    using (student_id = public.current_student_id())
+    with check (student_id = public.current_student_id());
+
+grant select, insert, update on public.chat_conversations to authenticated;
+grant select, insert on public.chat_members to authenticated;
+grant select, insert on public.chat_messages to authenticated;
+grant select, insert, update, delete on public.chat_read_receipts to authenticated;
+grant select, insert, update, delete on public.chat_presence to authenticated;
+
+insert into storage.buckets (id, name, public)
+values ('chat-media', 'chat-media', true)
+on conflict (id) do nothing;
+
+create policy "chat_media_public_read" on storage.objects for select
+    using (bucket_id = 'chat-media');
+create policy "chat_media_authenticated_upload" on storage.objects for insert
+    with check (bucket_id = 'chat-media' and auth.role() = 'authenticated');
+create policy "chat_media_owner_delete" on storage.objects for delete
+    using (bucket_id = 'chat-media' and (owner = auth.uid() or public.is_admin()));
+
+alter publication supabase_realtime add table public.chat_messages;

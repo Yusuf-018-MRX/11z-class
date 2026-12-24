@@ -41,6 +41,13 @@ const state = {
     themes: [],
     themeItems: [],
     settings: {},
+    chatConversations: [],
+    chatMessages: [],
+    currentChatId: null,
+    chatPresence: [],
+    chatUnread: {},
+    chatRealtime: null,
+    chatTypingTimeout: null,
 
     currentPage: "home",
     currentProfileId: null,
@@ -218,6 +225,10 @@ function resetDataState() {
     state.themes = [];
     state.themeItems = [];
     state.settings = {};
+    state.chatConversations = [];
+    state.chatMessages = [];
+    state.currentChatId = null;
+    state.chatUnread = {};
     state.currentProfileId = null;
     state.currentPostId = null;
     state.currentThemeId = null;
@@ -643,6 +654,416 @@ function setupAuthentication() {
 }
 
 /* =========================================
+   8B. CLASS CHAT
+========================================= */
+
+async function loadChatData() {
+    if (state.isGuest || !state.student) return;
+
+    await supabaseClient.rpc("ensure_current_user_in_group");
+
+    const { data: memberships, error: membershipsError } = await supabaseClient
+        .from("chat_members")
+        .select("conversation_id, joined_at")
+        .eq("student_id", state.student.id);
+
+    if (membershipsError) {
+        console.warn("Chat membership error:", membershipsError.message);
+        return;
+    }
+
+    const conversationIds = (memberships || []).map((item) => item.conversation_id);
+    if (!conversationIds.length) return;
+
+    const { data: conversations, error: conversationsError } = await supabaseClient
+        .from("chat_conversations")
+        .select("*")
+        .in("id", conversationIds)
+        .order("updated_at", { ascending: false });
+
+    if (conversationsError) {
+        console.warn("Chat conversation error:", conversationsError.message);
+        return;
+    }
+
+    state.chatConversations = conversations || [];
+
+    const { data: members } = await supabaseClient
+        .from("chat_members")
+        .select("conversation_id, student_id")
+        .in("conversation_id", conversationIds);
+
+    for (const conversation of state.chatConversations) {
+        conversation.memberIds = (members || [])
+            .filter((item) => item.conversation_id === conversation.id)
+            .map((item) => item.student_id);
+    }
+
+    const { data: presence } = await supabaseClient
+        .from("chat_presence")
+        .select("student_id,last_seen_at,typing_in");
+    state.chatPresence = presence || [];
+
+    const { data: receipts } = await supabaseClient
+        .from("chat_read_receipts")
+        .select("conversation_id,last_read_at")
+        .eq("student_id", state.student.id);
+
+    state.chatUnread = {};
+    for (const conversation of state.chatConversations) {
+        const receipt = (receipts || []).find((item) => item.conversation_id === conversation.id);
+        const lastRead = receipt?.last_read_at || "1970-01-01T00:00:00Z";
+        const { count } = await supabaseClient
+            .from("chat_messages")
+            .select("id", { count: "exact", head: true })
+            .eq("conversation_id", conversation.id)
+            .neq("sender_id", state.student.id)
+            .gt("created_at", lastRead);
+        state.chatUnread[conversation.id] = count || 0;
+    }
+
+    if (!state.currentChatId && state.chatConversations.length) {
+        state.currentChatId = state.chatConversations.find((item) => item.kind === "group")?.id
+            || state.chatConversations[0].id;
+    }
+
+    await loadChatMessages(state.currentChatId);
+    renderChat();
+    setupChatRealtime();
+}
+
+async function loadChatMessages(conversationId) {
+    if (!conversationId) return;
+    const { data, error } = await supabaseClient
+        .from("chat_messages")
+        .select("*")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: true })
+        .limit(300);
+    if (!error) state.chatMessages = data || [];
+}
+
+function getChatConversationTitle(conversation) {
+    if (conversation.kind === "group") return "11Z Class Group";
+    const otherId = conversation.memberIds?.find((id) => id !== state.student?.id);
+    return getStudentById(otherId)?.full_name || "Direct message";
+}
+
+function getChatConversationAvatar(conversation) {
+    if (conversation.kind === "group") return "assets/images/class-background.jpg";
+    const otherId = conversation.memberIds?.find((id) => id !== state.student?.id);
+    return getStudentById(otherId)?.avatar_url || DEFAULT_AVATAR;
+}
+
+function renderChat() {
+    const list = getElement("chat-conversation-list");
+    if (!list) return;
+
+    list.innerHTML = state.chatConversations
+        .map((conversation) => `
+            <button type="button" class="chat-conversation ${conversation.id === state.currentChatId ? "active" : ""}" data-chat-conversation="${escapeHTML(conversation.id)}">
+                <img class="chat-avatar" src="${escapeHTML(getChatConversationAvatar(conversation))}" alt="" onerror="this.src='${DEFAULT_AVATAR}'">
+                <span>
+                    <span class="chat-conversation-name">${escapeHTML(getChatConversationTitle(conversation))}</span>
+                    <span id="chat-preview-${escapeHTML(conversation.id)}" class="chat-conversation-preview">Open conversation</span>
+                </span>
+                ${state.chatUnread[conversation.id] ? `<span class="chat-unread">${state.chatUnread[conversation.id]}</span>` : ""}
+            </button>
+        `)
+        .join("");
+
+    const active = state.chatConversations.find((item) => item.id === state.currentChatId);
+    if (active) {
+        setText("chat-thread-title", getChatConversationTitle(active));
+        if (active.kind === "group") {
+            setText("chat-thread-status", "Everyone in the class");
+        } else {
+            const otherId = active.memberIds?.find((id) => id !== state.student?.id);
+            const presence = state.chatPresence.find((item) => item.student_id === otherId);
+            const typing = presence?.typing_in === active.id;
+            const recentlySeen = presence
+                ? Date.now() - new Date(presence.last_seen_at).getTime() < 120000
+                : false;
+            setText(
+                "chat-thread-status",
+                typing ? "Typing..." : recentlySeen ? "Online" : "Direct message"
+            );
+        }
+    }
+
+    renderChatMessages();
+    updateChatUnreadBadge();
+}
+
+function renderChatMessages() {
+    const container = getElement("chat-messages");
+    if (!container) return;
+
+    if (!state.chatMessages.length) {
+        container.innerHTML = `<div class="empty-state"><p>No messages yet. Start the conversation.</p></div>`;
+        return;
+    }
+
+    container.innerHTML = state.chatMessages
+        .map((message) => {
+            const author = getStudentById(message.sender_id);
+            const mine = message.sender_id === state.student?.id;
+            const media = message.media_url
+                ? message.media_type === "video"
+                    ? `<video class="chat-message-media" src="${escapeHTML(message.media_url)}" controls playsinline></video>`
+                    : `<img class="chat-message-media" src="${escapeHTML(message.media_url)}" alt="Shared media" loading="lazy">`
+                : "";
+            return `
+                <div class="chat-message ${mine ? "mine" : ""}">
+                    ${mine ? "" : `<span class="chat-message-author">${escapeHTML(author?.full_name || "Member")}</span>`}
+                    <div class="chat-message-bubble">
+                        ${media}
+                        ${message.content ? escapeHTML(message.content) : ""}
+                    </div>
+                    <span class="chat-message-time">${escapeHTML(formatDateTime(message.created_at))}</span>
+                </div>
+            `;
+        })
+        .join("");
+    container.scrollTop = container.scrollHeight;
+}
+
+async function openChatConversation(conversationId) {
+    state.currentChatId = conversationId;
+    await loadChatMessages(conversationId);
+    state.chatUnread[conversationId] = 0;
+    renderChat();
+
+    await supabaseClient
+        .from("chat_read_receipts")
+        .upsert({
+            conversation_id: conversationId,
+            student_id: state.student.id,
+            last_read_at: new Date().toISOString()
+        });
+}
+
+async function sendChatMessage() {
+    if (!state.student || !state.currentChatId) return;
+    const input = getElement("chat-input");
+    const mediaInput = getElement("chat-media");
+    const content = input.value.trim();
+    const file = mediaInput.files?.[0];
+    if (!content && !file) return;
+
+    let mediaUrl = "";
+    let mediaType = "";
+    if (file) {
+        if (file.size > (file.type.startsWith("video/") ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
+            throw new Error(file.type.startsWith("video/")
+                ? "Video size cannot exceed 50 MB."
+                : "Image size cannot exceed 10 MB.");
+        }
+        const safeName = file.name.replace(/[^a-zA-Z0-9_.-]/g, "_");
+        const path = `chat/${state.student.id}/${Date.now()}-${safeName}`;
+        const { error: uploadError } = await supabaseClient.storage
+            .from("chat-media")
+            .upload(path, file, { cacheControl: "3600", upsert: false });
+        if (uploadError) throw uploadError;
+        const { data: publicUrl } = supabaseClient.storage
+            .from("chat-media")
+            .getPublicUrl(path);
+        mediaUrl = publicUrl.publicUrl;
+        mediaType = file.type.startsWith("video/") ? "video" : "photo";
+    }
+
+    const { data, error } = await supabaseClient
+        .from("chat_messages")
+        .insert({
+            conversation_id: state.currentChatId,
+            sender_id: state.student.id,
+            content,
+            media_url: mediaUrl,
+            media_type: mediaType
+        })
+        .select("*")
+        .single();
+
+    if (error) throw error;
+    state.chatMessages.push(data);
+    input.value = "";
+    mediaInput.value = "";
+    await supabaseClient
+        .from("chat_conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", state.currentChatId);
+    renderChatMessages();
+}
+
+function updateChatUnreadBadge() {
+    const total = Object.values(state.chatUnread).reduce((sum, count) => sum + (count || 0), 0);
+    const badge = getElement("chat-nav-badge");
+    if (!badge) return;
+    badge.textContent = String(total);
+    badge.classList.toggle("hidden", total === 0);
+    document.title = total ? `(${total}) 11Z Class — Class Memories` : "11Z Class — Class Memories";
+}
+
+function setupChatRealtime() {
+    if (!supabaseClient || state.chatRealtime) return;
+    state.chatRealtime = supabaseClient
+        .channel("class-chat-realtime")
+        .on("postgres_changes", {
+            event: "INSERT",
+            schema: "public",
+            table: "chat_messages"
+        }, async (payload) => {
+            const message = payload.new;
+            if (message.sender_id === state.student?.id) return;
+            if (message.conversation_id === state.currentChatId) {
+                state.chatMessages.push(message);
+                renderChatMessages();
+                await openChatConversation(state.currentChatId);
+            } else {
+                state.chatUnread[message.conversation_id] =
+                    (state.chatUnread[message.conversation_id] || 0) + 1;
+                updateChatUnreadBadge();
+            }
+            if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+                new Notification("New 11Z message", {
+                    body: message.content || "Photo or video received"
+                });
+            }
+        })
+        .on("postgres_changes", {
+            event: "*",
+            schema: "public",
+            table: "chat_presence"
+        }, async (payload) => {
+            const row = payload.new || payload.old;
+            if (!row?.student_id) return;
+            const index = state.chatPresence.findIndex((item) => item.student_id === row.student_id);
+            if (index >= 0) state.chatPresence[index] = row;
+            else state.chatPresence.push(row);
+            renderChat();
+        })
+        .subscribe();
+}
+
+async function updateChatPresence() {
+    if (!state.student) return;
+    await supabaseClient
+        .from("chat_presence")
+        .upsert({
+            student_id: state.student.id,
+            last_seen_at: new Date().toISOString()
+        });
+}
+
+async function updateChatTyping(typingIn) {
+    if (!state.student) return;
+    await supabaseClient
+        .from("chat_presence")
+        .upsert({
+            student_id: state.student.id,
+            last_seen_at: new Date().toISOString(),
+            typing_in: typingIn
+        });
+}
+
+function openChatContacts() {
+    openModal("chat-contacts-modal");
+    renderChatContacts("");
+}
+
+function renderChatContacts(query) {
+    const list = getElement("chat-contact-list");
+    if (!list) return;
+    const q = query.trim().toLowerCase();
+    list.innerHTML = state.students
+        .filter((student) =>
+            student.id !== state.student?.id &&
+            (!q || (student.full_name || "").toLowerCase().includes(q) || (student.username || "").toLowerCase().includes(q))
+        )
+        .map((student) => `
+            <button type="button" class="chat-contact" data-chat-direct="${escapeHTML(student.id)}">
+                <img src="${escapeHTML(student.avatar_url || DEFAULT_AVATAR)}" alt="" onerror="this.src='${DEFAULT_AVATAR}'">
+                <span>
+                    <strong>${escapeHTML(student.full_name || student.username)}</strong>
+                    <small>${escapeHTML(student.nickname || "Direct message")}</small>
+                </span>
+            </button>
+        `)
+        .join("");
+}
+
+async function openDirectChat(studentId) {
+    const { data, error } = await supabaseClient.rpc("create_direct_chat", {
+        p_other_student_id: studentId
+    });
+    if (error) throw error;
+    closeModal("chat-contacts-modal");
+    await loadChatData();
+    if (data) await openChatConversation(data);
+}
+
+function setupChatEvents() {
+    document.addEventListener("click", async (event) => {
+        const conversation = event.target.closest("[data-chat-conversation]");
+        if (conversation) {
+            await openChatConversation(conversation.dataset.chatConversation);
+            return;
+        }
+
+        const direct = event.target.closest("[data-chat-direct]");
+        if (direct) {
+            try {
+                await openDirectChat(direct.dataset.chatDirect);
+            } catch (error) {
+                showToast(error.message || "Could not open direct message.", "error");
+            }
+        }
+    });
+
+    const newMessageBtn = getElement("chat-new-message-btn");
+    if (newMessageBtn) {
+        newMessageBtn.addEventListener("click", openChatContacts);
+    }
+
+    const contactSearch = getElement("chat-contact-search");
+    if (contactSearch) {
+        contactSearch.addEventListener("input", () => renderChatContacts(contactSearch.value));
+    }
+
+    const chatForm = getElement("chat-form");
+    if (chatForm) {
+        chatForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            try {
+                await sendChatMessage();
+                await updateChatTyping(null);
+            } catch (error) {
+                showToast(error.message || "Message could not be sent.", "error");
+            }
+        });
+    }
+
+    const chatInput = getElement("chat-input");
+    if (chatInput) {
+        chatInput.addEventListener("input", () => {
+            updateChatTyping(state.currentChatId);
+            clearTimeout(state.chatTypingTimeout);
+            state.chatTypingTimeout = setTimeout(
+                () => updateChatTyping(null),
+                1200
+            );
+        });
+    }
+
+    if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+    }
+
+    updateChatPresence();
+    setInterval(updateChatPresence, 30000);
+}
+
+/* =========================================
    9. DATA LOADING (PARALLEL)
 ========================================= */
 
@@ -742,6 +1163,7 @@ async function startApplication() {
     showElement(getElement("app"));
 
     await loadAllData();
+    await loadChatData();
 
     updateHeader();
     setupRolePermissions();
@@ -781,6 +1203,10 @@ function setupRolePermissions() {
     const adminNavigation = document.querySelector('[data-page-link="admin"]');
     if (adminNavigation) {
         adminNavigation.style.display = state.isAdmin ? "" : "none";
+    }
+    const chatNavigation = document.querySelector('[data-page-link="chat"]');
+    if (chatNavigation) {
+        chatNavigation.style.display = state.isGuest ? "none" : "";
     }
 
     const letterForm = getElement("letter-form");
@@ -3482,6 +3908,7 @@ function setupLanguageToggle() {
 
 function setupInitialEvents() {
     setupAuthentication();
+    setupChatEvents();
     setupModalEvents();
     setupNavigation();
     setupProfileEvents();

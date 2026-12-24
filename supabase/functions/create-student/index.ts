@@ -59,6 +59,7 @@ Deno.serve(async (request) => {
     if (!username) throw new Error("Username is required");
     if (password.length < 6) throw new Error("Password must be at least 6 characters");
 
+    let authUser: { id: string } | null = null;
     const { data: createdUser, error: createError } =
       await adminClient.auth.admin.createUser({
         email,
@@ -67,8 +68,46 @@ Deno.serve(async (request) => {
         user_metadata: { username }
       });
 
-    if (createError) throw createError;
-    if (!createdUser.user) throw new Error("Auth user was not created");
+    if (createError) {
+      const duplicateMessage =
+        `${createError.message || ""} ${createError.code || ""}`
+          .toLowerCase();
+      if (
+        duplicateMessage.includes("already") &&
+        duplicateMessage.includes("registered")
+      ) {
+        let existingPage = 1;
+        while (!authUser && existingPage <= 10) {
+          const { data: usersResult, error: usersError } =
+            await adminClient.auth.admin.listUsers({
+              page: existingPage,
+              perPage: 100
+            });
+          if (usersError) throw usersError;
+          authUser =
+            usersResult.users.find(
+              (user) => user.email?.toLowerCase() === email
+            ) || null;
+          if (usersResult.users.length < 100) break;
+          existingPage += 1;
+        }
+        if (!authUser) throw createError;
+
+        const { error: updateError } =
+          await adminClient.auth.admin.updateUserById(authUser.id, {
+            password,
+            email_confirm: true,
+            user_metadata: { username }
+          });
+        if (updateError) throw updateError;
+      } else {
+        throw createError;
+      }
+    } else {
+      authUser = createdUser.user;
+    }
+
+    if (!authUser) throw new Error("Auth user was not created");
 
     const requestedRole = body.role === "admin"
       ? "admin"
@@ -86,7 +125,7 @@ Deno.serve(async (request) => {
       nickname: String(body.nickname || "").trim(),
       note: String(body.note || "").trim(),
       avatar_url: String(body.avatar_url || ""),
-      auth_id: createdUser.user.id
+      auth_id: authUser.id
     };
 
     const { data: student, error: insertError } = await adminClient
